@@ -14,7 +14,7 @@ export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=
  for(let p of points)loot.push({type:'chest',x:p.x,z:p.z+10})
  return {obstacles,loot,decoration}
 }
-export const gear={pulse:{name:'פולס',color:'#55dbff',damage:24,rate:.26,range:47,max:18},burst:{name:'נובה',color:'#c78aff',damage:24,rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',damage:24,rate:.12,range:42,max:28}};
+export const gear={pulse:{name:'פולס',color:'#55dbff',damage:12,rate:.26,range:47,max:18},burst:{name:'נובה',color:'#c78aff',damage:12,rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',damage:12,rate:.12,range:42,max:28}};
 export const skins=[{name:'נובה',body:[.09,.66,.9],accent:[.89,.94,1]},{name:'בלייז',body:[.86,.22,.12],accent:[1,.73,.16]},{name:'אוריון',body:[.47,.24,.84],accent:[.77,.99,.42]}];
 export class Game{
  constructor(seed=1,skin=0,mode='normal'){this.rnd=random(seed);this.world=makeWorld();this.skin=skin;this.mode=mode;this.start()}
@@ -151,7 +151,7 @@ export class Game{
  const chance=human?(this.mode==='easy'?.22:.43):.46
  const hit=this.rnd()<chance
  this.effects.push({from:{x:b.x,y:b.y+1.4,z:b.z},to:{x:enemy.x+(hit?0:3),y:enemy.y+1.2,z:enemy.z+(hit?0:3)},t:.18,color:[1,.48,.22]})
- if(hit)this.hurt(enemy,human?7:24,b)
+ if(hit)this.hurt(enemy,human?15:gear.pulse.damage,b)
  }
  update(dt,input={}){if(this.paused||['win','lose'].includes(this.state))return;dt=Math.min(.075,dt);let p=this.player;this.time+=dt;this.msgTime=Math.max(0,this.msgTime-dt);this.feed.forEach(f=>f.t-=dt);this.feed=this.feed.filter(f=>f.t>0);p.cool=Math.max(0,p.cool-dt);if(p.reload>0){p.reload-=dt;if(p.reload<=0){let n=Math.min(p.ammo,gear[p.slot].max-p.mag);p.ammo-=n;p.mag+=n;}}
  let ix=input.x||0,iz=input.z||0,mag=Math.min(1,hypot(ix,iz)),speed=(input.sprint?11:7.4)*(this.state==='drop'?1.35:1);let fx=sin(this.yaw),fz=cos(this.yaw);let dx=(fx*iz-fz*ix)*speed*dt,dz=(fz*iz+fx*ix)*speed*dt;if(mag>.01){this.walk(p,dx,dz);p.walk+=dt*(input.sprint?12:8)}p.moving=mag>.01;p.angle=this.yaw;
