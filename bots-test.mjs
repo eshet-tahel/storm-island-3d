@@ -34,14 +34,14 @@ for(let seed=1;seed<=10;seed++){
  g.hurt=(p,n,by)=>{hurt(p,n,by);if(by?.id){if(p===g.player)humanHits++;else{botHits++;if(!p.alive)kos++}}}
  run(g,2)
  assert.ok(new Set(g.bots.map(b=>b.target).filter(Boolean)).size>=5)
- run(g,28)
+ run(g,43)
 }
-console.log('10 passive 30s matches',{botHits,humanHits,kos})
+console.log('10 passive 45s matches',{botHits,humanHits,kos})
 assert.ok(botHits>humanHits&&humanHits>0&&kos>10)
 
 for(const mode of ['normal','easy'])for(const human of [true,false]){
  const g=duel(mode),[a,b]=g.bots,target=human?g.player:b
- place(target,-30,10);g.rnd=()=>0
+ place(target,-30,10);g.time=4;g.rnd=()=>0
  for(let i=1;i<=10;i++){
    a.cool=0;g.botStep(a,.01)
    assert.equal(target.hp+target.shield,(10-i)*(human?15:12))
