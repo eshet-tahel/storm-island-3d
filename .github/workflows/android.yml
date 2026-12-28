@@ -45,7 +45,14 @@ jobs:
           echo '378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  bundletool.jar' | sha256sum -c
           java -jar bundletool.jar validate --bundle=aab/storm-unsigned.aab
           java -jar bundletool.jar dump manifest --bundle=aab/storm-unsigned.aab > manifest.xml
+          head -10 badging.txt
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test "$("$analyzer" manifest min-sdk apk/storm-debug.apk)" = 28
+          test "$("$analyzer" manifest target-sdk apk/storm-debug.apk)" = 36
           python3 android/verify.py
+          unzip -q apk/storm-debug.apk 'assets/*'
+          npm install --prefix "$RUNNER_TEMP/check" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/check/node_modules" node android/offline.cjs
           (cd apk && sha256sum *.apk | tee SHA256SUMS)
           (cd aab && sha256sum *.aab | tee SHA256SUMS)
           cat apk/SHA256SUMS aab/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"

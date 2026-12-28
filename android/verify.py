@@ -5,7 +5,6 @@ import xml.etree.ElementTree as ET
 package = 'com.eshettahel.stormisland3d'
 badging = Path('badging.txt').read_text()
 assert f"name='{package}' versionCode='1' versionName='1.0.0'" in badging
-assert "targetSdkVersion:'36'" in badging and "sdkVersion:'28'" in badging
 a = '{http://schemas.android.com/apk/res/android}'
 root = ET.parse('manifest.xml').getroot()
 assert root.get('package') == package
