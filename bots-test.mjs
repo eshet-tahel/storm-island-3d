@@ -38,3 +38,13 @@ for(let seed=1;seed<=10;seed++){
 }
 console.log('10 passive 30s matches',{botHits,humanHits,kos})
 assert.ok(botHits>humanHits&&humanHits>0&&kos>10)
+
+for(const mode of ['normal','easy'])for(const human of [true,false]){
+ const g=duel(mode),[a,b]=g.bots,target=human?g.player:b
+ place(target,-30,10);g.rnd=()=>0
+ for(let i=1;i<=10;i++){
+   a.cool=0;g.botStep(a,.01)
+   assert.equal(target.hp+target.shield,(10-i)*(human?15:12))
+   assert.equal(target.alive,i<10)
+ }
+}

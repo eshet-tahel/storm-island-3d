@@ -18,12 +18,14 @@ async function pair(){
 assert.ok((await rpc(1,'join',0,[],{code:'!'})).error)
 await pair()
 const fire=[{kind:'fire'}]
-for(let i=1;i<=5;i++){
+const missed=await rpc(0,'sync',1,fire,{motion:{x:0,z:-12,y:0,angle:Math.PI,pitch:0,vy:0}})
+assert.equal(missed.players[1].hp+missed.players[1].shield,120)
+for(let i=1;i<=10;i++){
  now+=300
- const r=await rpc(0,'sync',i,fire)
- assert.equal(r.players[1].hp+r.players[1].shield,120-24*i)
- assert.equal((await rpc(0,'sync',i,fire)).players[0].mag,18-i)
- assert.equal(r.winner,i===5?0:undefined)
+ const r=await rpc(0,'sync',i+1,fire)
+ assert.equal(r.players[1].hp+r.players[1].shield,120-12*i)
+ assert.equal((await rpc(0,'sync',i+1,fire)).players[0].mag,17-i)
+ assert.equal(r.winner,i===10?0:undefined)
 }
 assert.equal((await rpc(1,'sync',1)).winner,0)
 await pair()

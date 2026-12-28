@@ -30,13 +30,21 @@ for(const slot of Object.keys(gear)){
  Object.assign(target,{x:0,z:14,y:ground(0,14)})
  match.yaw=Math.PI;match.shot();assert.equal(target.hp+target.shield,120);assert.equal(match.hitUntil,0)
  match.yaw=0
- for(let i=1;i<=5;i++){
+ match.botStep=()=>{};match.loot=[]
+ for(let i=1;i<=10;i++){
+ if(!match.player.mag){
+   assert.equal(slot,'burst')
+   match.player.cool=0;match.shot()
+   assert.ok(match.player.reload>0)
+   for(let frame=0;frame<25;frame++)match.update(.05)
+   assert.equal(match.player.mag,8)
+ }
  match.player.cool=0;match.shot()
- assert.equal(target.hp+target.shield,120-i*24)
- assert.equal(target.alive,i<5);assert.equal(match.remaining,5-i)
+ assert.equal(target.hp+target.shield,120-i*12)
+ assert.equal(target.alive,i<10)
  }
  assert.equal(match.tags,1)
- console.log(slot,'miss, four hits alive, fifth out')
+ console.log(slot,'miss, nine hits alive, tenth out')
 }
 g=new Game(9);g.drop();g.world.obstacles=[];g.loot=[]
 b=g.bots[0];g.bots=[b];b.cool=Infinity
