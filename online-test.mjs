@@ -30,22 +30,28 @@ for(let i=1;i<=10;i++){
 assert.equal((await rpc(1,'sync',1)).winner,0)
 await pair()
 await rpc(0,'sync',1,fire)
-now+=11000
-assert.equal((await rpc(1,'sync',1)).players[1].hp,100)
-assert.equal((await rpc(0,'join')).seq,1)
+now+=300
+assert.equal((await rpc(0,'sync',2,fire)).players[1].hp,96)
+now+=10000
+assert.equal((await rpc(1,'sync',1)).players[1].hp,96)
+now+=400
+assert.ok(Math.abs((await rpc(1,'sync',2)).players[1].hp-98)<.001)
+now+=600
+assert.equal((await rpc(1,'sync',3)).players[1].hp,100)
+assert.equal((await rpc(0,'join')).seq,2)
 const g=new Game();g.drop();g.player.x=0;g.player.z=-12;g.yaw=0
 const build=[{kind:'build',...g.blueprint('wall')}]
-await Promise.all([rpc(0,'sync',2,build),rpc(1,'sync',2)])
-const r=await rpc(1,'sync',3)
+await Promise.all([rpc(0,'sync',3,build),rpc(1,'sync',4)])
+const r=await rpc(1,'sync',5)
 assert.equal(r.builds.length,1);assert.equal(r.players[0].wood,65)
 now+=400
-assert.equal((await rpc(0,'sync',3,fire)).players[1].hp,100)
+assert.equal((await rpc(0,'sync',4,fire)).players[1].hp,100)
 now+=26000
-assert.equal((await rpc(0,'sync',4)).winner,-1)
+assert.equal((await rpc(0,'sync',5)).winner,-1)
 await pair()
 now+=12000;await rpc(1,'sync',1)
 now+=14000;assert.equal((await rpc(1,'sync',2)).winner,1)
-console.log('PASS two clients, full/invalid codes, duplicate fire, fifth hit, healing, rejoin, concurrent build, cover, timeout and winner')
+console.log('PASS two clients, full/invalid codes, duplicate fire, tenth hit, healing, rejoin, concurrent build, cover, timeout and winner')
 await pair()
 const m={x:0,z:-12,y:0,angle:0,pitch:0,vy:0,preview:'ramp'}
 const before=await rpc(0,'sync',1,[],{motion:m})
