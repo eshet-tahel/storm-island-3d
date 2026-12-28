@@ -1,0 +1,48 @@
+name: Storm Island CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storm-island-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      # All dependencies are built into Node.js, including node:sqlite.
+      - name: Build Worker and embedded browser assets
+        run: npm run build
+      - name: Test engine, bots and multiplayer
+        run: npm test
+      - name: Check deployment files
+        run: |
+          test -s dist/server/index.js
+          node --check dist/server/index.js
+          test -s dist/drizzle/0000_match_rooms.sql
+          mkdir -p artifact/dist/server artifact/dist/drizzle
+          cp dist/server/index.js artifact/dist/server/
+          cp dist/drizzle/*.sql artifact/dist/drizzle/
+      - name: Save tested Worker and migrations
+        if: success()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: storm-island-${{ github.sha }}
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 7
