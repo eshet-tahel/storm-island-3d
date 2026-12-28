@@ -1,0 +1,59 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: |
+          npm run build
+          npm test
+          cat web/main.mjs android/app/src/main/assets/hooks.js | node --input-type=module --check
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          gradle -p android :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
+      - name: Validate signatures, metadata and game assets
+        run: |
+          mkdir apk aab
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk/storm-debug.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab aab/storm-unsigned.aab
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify apk/storm-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging apk/storm-debug.apk > badging.txt
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o bundletool.jar
+          echo '378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  bundletool.jar' | sha256sum -c
+          java -jar bundletool.jar validate --bundle=aab/storm-unsigned.aab
+          java -jar bundletool.jar dump manifest --bundle=aab/storm-unsigned.aab > manifest.xml
+          python3 android/verify.py
+          (cd apk && sha256sum *.apk | tee SHA256SUMS)
+          (cd aab && sha256sum *.aab | tee SHA256SUMS)
+          cat apk/SHA256SUMS aab/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Storm-debug-APK
+          path: apk/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Storm-unsigned-AAB
+          path: aab/
+          if-no-files-found: error
