@@ -106,3 +106,13 @@ for(let i=0;i<12;i++){
  }
 }
 console.log('PASS UTC seasons, ownership, prices and reward replay')
+
+const layout=new Game(123).world
+const homes=layout.obstacles.filter(o=>o.type==='house')
+assert.equal(homes.length,19)
+for(const h of homes){
+ assert.ok(Math.hypot(h.x,h.z)<90)
+ for(const other of homes)if(h!==other)assert.ok(Math.hypot(h.x-other.x,h.z-other.z)>18)
+ for(const item of layout.loot)assert.ok(Math.abs(h.x-item.x)>h.w/2+.5||Math.abs(h.z-item.z)>h.d/2+.5)
+}
+assert.deepEqual(layout.obstacles,new Game(987).world.obstacles)

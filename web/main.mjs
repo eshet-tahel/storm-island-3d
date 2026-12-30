@@ -12,6 +12,7 @@ function pause(){if(!started||finish)return;game.paused=!game.paused;clearInput(
 function complete(){if(finish)return;finish=true;clearInput();let won=game.state==='win';best=Math.max(best,game.tags);if(won)wins++;try{localStorage.setItem('stormBest',best);localStorage.setItem('stormWins',wins)}catch{}$('best').textContent='🏆 ניצחונות: '+wins+' · שיא הדחות: '+best;$('overlay').hidden=false;$('resume').hidden=true;$('resultBadge').textContent=won?'🏆':'◆';$('resultTitle').textContent=won?'ניצחון רויאל!':'המשחק הסתיים';$('resultText').textContent=won?'נשארת אחרון באי! הדחות: '+game.tags:'סיימת במקום '+game.alive+' מתוך 20. הדחות: '+game.tags+'. נסה שוב!';if(net){if(net.draw)$('resultTitle').textContent='תיקו';$('resultText').textContent=net.draw?'תיקו':won?'ניצחת בדו־קרב!':'היריב ניצח בדו־קרב';$('again').textContent='חדר חדש';$('netStatus').hidden=true}
  sound(won?780:130,.28)}
 const walletKey='storm.wardrobe.1'
+let modelAngle=0,dragX=null,manual=false
 let wallet,view=0,preview,volatile=false
 const money=n=>n.toLocaleString('en-US')+' 🪙'
 function readWallet(){
@@ -50,7 +51,7 @@ function transact(action){
 wallet=readWallet()
 let tab='regular',current
 function catalog(next,initial){
- tab=next;current=season()
+ tab=next;current=season();renderer.setSeason(current)
  $('themeName').textContent=current.name
  const ids=tab==='regular'?skins.map((_,i)=>i):tab==='seasonal'?current.ids:wallet.owned.filter(i=>outfit(i))
  view=ids.includes(initial)?initial:ids[0]
@@ -61,7 +62,7 @@ function catalog(next,initial){
  for(const i of ids){
   const btn=document.createElement('button')
   btn.dataset.item=i
-  btn.onclick=()=>{view=i;refresh()}
+  btn.onclick=()=>{view=i;modelAngle=0;manual=false;refresh()}
   $('rack').append(btn)
  }
  refresh()
@@ -87,6 +88,13 @@ $('shopOpen').onclick=()=>{
  catalog(selected>=skins.length?'collection':'regular',selected);$('closet').showModal()
  preview??=new SoftwareRenderer($('model'),true)
 }
+$('model').style.touchAction='none'
+$('model').onpointerdown=e=>{dragX=e.clientX;$('model').setPointerCapture(e.pointerId)}
+$('model').onpointermove=e=>{
+ if(dragX===null)return
+ manual=true;modelAngle+=(e.clientX-dragX)*.022;dragX=e.clientX
+}
+$('model').onlostpointercapture=()=>{dragX=null}
 $('shopClose').onclick=()=>$('closet').close()
 $('equip').onclick=()=>transact({skin:view})
 document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{transact({skin:Number(b.dataset.skin)});sound(440)})
@@ -135,7 +143,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.06,(now-last)/
  }if(['win','lose'].includes(game.state))complete();if(now-lastHud>85){lastHud=now;updateHUD()}if(now-lastMap>220){lastMap=now;updateMap()}}
  if($('closet').open){
  const time=now*.001
- preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:.75*Math.sin(time),walk:0,catalog:true,skin:view},camera:()=>({eye:[0,1.4,2.7],target:[0,1.19,0]})})
+ preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:manual?modelAngle:(modelAngle=.48*Math.sin(time*.77)),walk:0,catalog:true,skin:view},camera:()=>({eye:[0,1.32,2.43],target:[0,1.19,0]})})
  return
  }
  if(!game.paused||!started||finish)renderer.draw(game,!started)

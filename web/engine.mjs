@@ -7,9 +7,17 @@ export function ground(x,z){let r=hypot(x,z);return Math.max(-3,Math.min(8,1.6+1
 export const points=[{x:0,z:-33,name:'עיירת נובה'},{x:-46,z:21,name:'יער הקריסטל'},{x:47,z:19,name:'מפרץ השמש'},{x:18,z:61,name:'תחנת הרקיע'},{x:-44,z:-49,name:'פסגת העננים'}];
 export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=[];
  const add=(type,x,z,w,d,h,extra={})=>obstacles.push({type,x,z,w,d,h,...extra});
- for(let i=0;i<points.length;i++){let p=points[i];for(let j=0;j<(i===0?7:3);j++){let x=p.x+(j%3-1)*13,z=p.z+(Math.floor(j/3)-.7)*13;add('house',x,z,8.5,8,4.6+(j%2)*1.1,{style:(j+i)%4});loot.push({type:['pulse','burst','shield','health','wood','ammo'][(j+i)%6],x:x+5.9,z:z+1.5});}}
- for(let i=0;i<128;i++){let a=rnd()*PI*2,r=10+rnd()*85,x=sin(a)*r,z=cos(a)*r;if(points.some(p=>distance(p,{x,z})<14))continue;let type=rnd()<.76?'tree':'rock';add(type,x,z,type==='tree'?1.65:2.7,type==='tree'?1.65:2.7,type==='tree'?5+rnd()*4:1.2+rnd()*2,{style:i%3})}
- for(let i=0;i<30;i++){let a=rnd()*PI*2,r=rnd()*91;let x=sin(a)*r,z=cos(a)*r;if(!obstacles.some(o=>distance(o,{x,z})<4))loot.push({x,z,type:['pulse','burst','shield','health','wood','ammo','chest'][i%7]})}
+ // Fixed lots shared by Worker and client leave the duel and drop lanes open.
+ const lots=[
+  [[-23,-21],[2,-39],[25,-23],[32,-51],[4,-73],[54,-34],[-20,-69]],
+  [[-43,13],[-66,34],[-31,42]],
+  [[43,9],[69,25],[40,38]],
+  [[19,57],[-11,76],[39,67]],
+  [[-49,-44],[-74,-16],[-42,-10]]
+ ]
+ for(let i=0;i<lots.length;i++){for(let j=0;j<lots[i].length;j++){let [x,z]=lots[i][j];add('house',x,z,8.5,8,4.6+(j%2)*1.1,{style:(j+i)%4});loot.push({type:['pulse','burst','shield','health','wood','ammo'][(j+i)%6],x:x+5.9,z:z+1.5});}}
+ for(let i=0;i<128;i++){let a=rnd()*PI*2,r=10+rnd()*85,x=sin(a)*r,z=cos(a)*r;if(points.some(p=>distance(p,{x,z})<14))continue;let type=rnd()<.76?'tree':'rock';if(obstacles.some(o=>o.type==='house'&&Math.abs(o.x-x)<8&&Math.abs(o.z-z)<7)||loot.some(l=>distance(l,{x,z})<3))continue;add(type,x,z,type==='tree'?1.65:2.7,type==='tree'?1.65:2.7,type==='tree'?5+rnd()*4:1.2+rnd()*2,{style:i%3})}
+ for(let i=0;i<30;i++){let a=rnd()*PI*2,r=rnd()*91;let x=sin(a)*r,z=cos(a)*r;if(!obstacles.some(o=>distance(o,{x,z})<(o.type==='house'?7:4)))loot.push({x,z,type:['pulse','burst','shield','health','wood','ammo','chest'][i%7]})}
  for(let i=0;i<380;i++){let x=(rnd()-.5)*190,z=(rnd()-.5)*190;if(hypot(x,z)<94&&!obstacles.some(o=>distance(o,{x,z})<3))decoration.push({x,z,n:rnd()})}
  for(let p of points)loot.push({type:'chest',x:p.x,z:p.z+10})
  return {obstacles,loot,decoration}
