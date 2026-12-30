@@ -4,7 +4,7 @@ export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export const radius=108;
 export function random(seed=42){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 export function ground(x,z){let r=hypot(x,z);return Math.max(-3,Math.min(8,1.6+1.6*sin(x*.042)+1.1*cos(z*.064)+1.3*sin((x+z)*.036)+1.8*Math.exp(-((x+50)**2+(z+43)**2)/650)-Math.max(0,r-91)*.31))}
-export const points=[{x:0,z:-33,name:'עיירת נובה'},{x:-46,z:21,name:'יער הקריסטל'},{x:47,z:19,name:'מפרץ השמש'},{x:18,z:61,name:'תחנת הרקיע'},{x:-44,z:-49,name:'פסגת העננים'}];
+export const points=[{x:0,z:-33,name:'עיירת אופק'},{x:-46,z:21,name:'יער הקריסטל'},{x:47,z:19,name:'מפרץ השמש'},{x:18,z:61,name:'תחנת הרקיע'},{x:-44,z:-49,name:'פסגת העננים'}];
 export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=[];
  const add=(type,x,z,w,d,h,extra={})=>obstacles.push({type,x,z,w,d,h,...extra});
  // Fixed lots shared by Worker and client leave the duel and drop lanes open.
@@ -23,16 +23,15 @@ export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=
  return {obstacles,loot,decoration}
 }
 export const cores=[
- {name:'ניצוץ',price:0,damage:12,color:[.28,.88,1]},
- {name:'הילה',price:600,damage:15,color:[.18,1,.59]},
- {name:'שביט',price:1500,damage:18,color:[1,.42,.95]},
- {name:'סופרנובה',price:3000,damage:22,color:[1,.74,.16]}
+ {name:'רובה בסיסי',price:0,damage:12,color:[.28,.88,1]},
+ {name:'רובה מתקדם',price:600,damage:15,color:[.18,1,.59]},
+ {name:'רובה מקצועי',price:1500,damage:18,color:[1,.42,.95]},
+ {name:'רובה עילית',price:3000,damage:22,color:[1,.74,.16]}
 ]
 export const coreIndex=n=>Number.isInteger(n)&&n>=0&&n<cores.length?n:0
 export const coreFor=p=>cores[coreIndex(p.core)]
-export function duelCore(a,b){return Math.min(coreIndex(a),coreIndex(b))}
-export const gear={pulse:{name:'פולס',color:'#55dbff',rate:.26,range:47,max:18},burst:{name:'נובה',color:'#c78aff',rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',rate:.12,range:42,max:28}};
-export const skins=[{name:'נובה',body:[.09,.66,.9],accent:[.89,.94,1]},{name:'בלייז',body:[.86,.22,.12],accent:[1,.73,.16]},{name:'אוריון',body:[.47,.24,.84],accent:[.77,.99,.42]}];
+export const gear={pulse:{name:'אנרגיה',color:'#55dbff',rate:.26,range:47,max:18},burst:{name:'אופק',color:'#c78aff',rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',rate:.12,range:42,max:28}};
+export const skins=[{name:'אופק',body:[.09,.66,.9],accent:[.89,.94,1]},{name:'בלייז',body:[.86,.22,.12],accent:[1,.73,.16]},{name:'אוריון',body:[.47,.24,.84],accent:[.77,.99,.42]}];
 skins.push(
  {name:'חליפת סיור',price:2000,body:[.03,.58,.92],accent:[.36,.98,1]},
  {name:'רץ ניאון',price:3500,body:[.28,.08,.48],accent:[1,.23,1]},
@@ -46,7 +45,7 @@ const themes=[
  ['מגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
  ['אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
  ['ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
- ['שמש','קרן שחר','הילה בוערת',[.81,.23,.08],[1,.83,.18]]
+ ['שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]]
 ]
 export function season(now=Date.now()){
  const date=new Date(now),year=date.getUTCFullYear(),month=date.getUTCMonth()
@@ -123,7 +122,6 @@ export class Game{
  p.healing=p.hp<100
  }
  hurt(p,damage,by){if(!p.alive)return;p.lastDamage=this.time;p.healing=false;let absorb=Math.min(p.shield,damage);p.shield-=absorb;p.hp=Math.max(0,p.hp-(damage-absorb));p.flash=.24;if(p.hp===0){p.alive=false;if(p===this.player){this.state='lose';this.say('המשחק הסתיים',5)}else{if(by===this.player){this.tags++;this.event('✓ יריב יצא מהמשחק!');this.loot.push({x:p.x,z:p.z,type:'chest'});}else this.event(by?.id?'בוט '+by.id+' הדיח את בוט '+p.id:'בוט '+p.id+' יצא בסערה');if(this.bots.every(b=>!b.alive)&&this.player.alive){this.state='win';this.say('ניצחון רויאל!',10)}}}}
- select(slot){if(this.player.owned.includes(slot)){this.player.slot=slot;this.player.mag=Math.min(this.player.mag,gear[slot].max);this.player.reload=0;this.say(gear[slot].name,1)}}
  reload(){if(this.player.reload<=0&&this.player.ammo>0&&this.player.mag<gear[this.player.slot].max){this.player.reload=1.15;this.say('טוען אנרגיה...',1.25)}}
  shot(){let p=this.player;if(this.state!=='play'||p.cool>0||p.reload>0)return;if(p.mag<1){this.reload();return}let g=gear[p.slot];p.mag--;p.cool=g.rate;let {eye}=this.camera(),a=this.yaw,fx=sin(a),fz=cos(a),candidates=this.bots.filter(b=>b.alive).map(b=>{let d=distance(b,p),side=Math.abs((b.x-p.x)*fz-(b.z-p.z)*fx),front=(b.x-p.x)*fx+(b.z-p.z)*fz;side=Math.abs((b.x-eye[0])*fz-(b.z-eye[2])*fx)
  let dy=Math.abs(b.y+1.25-eye[1]-this.pitch*(front+this.boom))
@@ -153,7 +151,7 @@ export class Game{
  if(reason){this.say(reason,1.4);return false}
   this.structures.push(plan);p.wood-=15;this.say(type==='ramp'?'מדרון נבנה':'קיר נבנה',1);return true}
  gather(){let p=this.player;if(this.state!=='play')return;let near=this.world.obstacles.find(o=>['tree','rock'].includes(o.type)&&distance(o,p)<4.7);if(near){p.wood=Math.min(300,p.wood+25);this.say('+25 חומרי בנייה',1.2);p.cool=.4}else this.say('התקרב לעץ או לסלע',1.4)}
- pickup(){let p=this.player;for(let i=this.loot.length-1;i>=0;i--){let l=this.loot[i];if(distance(l,p)>2.25||p.y>ground(l.x,l.z)+2.6)continue;let type=l.type;if(type==='chest'){p.wood+=30;p.ammo+=55;p.shield=Math.min(100,p.shield+25);if(!p.owned.includes('rapid'))p.owned.push('rapid');this.say('תיבת אוצר: ברק + מגן + ציוד');}else if(gear[type]){if(!p.owned.includes(type))p.owned.push(type);p.ammo+=25;this.say('ציוד חדש: '+gear[type].name)}else if(type==='shield'){p.shield=Math.min(100,p.shield+35);this.say('+35 מגן')}else if(type==='health'){p.hp=Math.min(100,p.hp+35);this.say('+35 חיים')}else if(type==='wood'){p.wood+=40;this.say('+40 בנייה')}else {p.ammo+=45;this.say('+45 אנרגיה')}this.loot.splice(i,1)}}
+ pickup(){let p=this.player;for(let i=this.loot.length-1;i>=0;i--){let l=this.loot[i];if(distance(l,p)>2.25||p.y>ground(l.x,l.z)+2.6)continue;let type=l.type;if(type==='chest'){p.wood+=30;p.ammo+=55;p.shield=Math.min(100,p.shield+25);this.say('תיבת אוצר: אנרגיה + מגן + ציוד');}else if(gear[type]){p.ammo+=25;this.say('+25 אנרגיה')}else if(type==='shield'){p.shield=Math.min(100,p.shield+35);this.say('+35 מגן')}else if(type==='health'){p.hp=Math.min(100,p.hp+35);this.say('+35 חיים')}else if(type==='wood'){p.wood+=40;this.say('+40 בנייה')}else {p.ammo+=45;this.say('+45 אנרגיה')}this.loot.splice(i,1)}}
  scan(b){
  const near=[this.player,...this.bots].filter(t=>t!==b&&t.alive)
  .map(t=>({t,d:distance(b,t)})).sort((a,c)=>a.d-c.d)

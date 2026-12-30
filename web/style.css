@@ -71,7 +71,7 @@
 @media(max-width:550px){#netStatus{top:67px}#friends,.mode button{padding:7px;font-size:13px}}
 #hud #wall,#hud #ramp,#confirmBuild button{touch-action:none;user-select:none;-webkit-touch-callout:none}
 
-#shopOpen,#equip{background:linear-gradient(115deg,#96fff8,#65c7ff);color:#121334;font-weight:900;border-radius:12px;padding:8px 16px;margin:4px 0}
+:is(#shopOpen,#guns),#equip{background:linear-gradient(115deg,#96fff8,#65c7ff);color:#121334;font-weight:900;border-radius:12px;padding:8px 16px;margin:4px 0}
 #closet{padding:0;border:1px solid #7feaff;border-radius:22px;background:#101332;color:white;width:min(720px,95vw);max-height:96dvh;overflow:auto;margin:auto}
 #closet::backdrop{background:#060821db}
 #closet[open]{display:grid;grid-template-columns:42% 58%;align-items:center}
@@ -97,15 +97,17 @@
 
 #shopRow{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
 #until{font-size:12px;color:#e0f6ff;white-space:pre-line;line-height:1.25}
-@media(max-height:450px){#shopOpen{padding:6px 10px;font-size:14px}#until{font-size:11px}}
+@media(max-height:450px){:is(#shopOpen,#guns){padding:6px 10px;font-size:14px}#until{font-size:11px}}
 
 @media(orientation:portrait) and (max-width:700px){
  #lobby{flex-direction:column;justify-content:flex-start;overflow-y:auto;touch-action:pan-y}
  #lobby .hero{margin-top:2vh;flex-shrink:0}
  #lobby .brief{position:static;flex-shrink:0;margin-top:12px}
  #shopRow{gap:4px}
- #shopOpen{font-size:14px;padding:8px}
+ :is(#shopOpen,#guns){font-size:14px;padding:8px}
 }
 @media(orientation:landscape) and (max-width:710px){#lobby .brief{display:none}}
 
 #zoomFace{position:absolute;right:56px;top:10px;z-index:2;padding:8px 12px;border-radius:20px;background:#0d162ddd;color:white;border:1px solid #91b6d7;font-size:13px}
+
+#guns{background:#ffce68}#loadout{font-size:clamp(11px,2vw,16px);background:#101730dd;border-radius:10px;padding:5px;color:#fff}

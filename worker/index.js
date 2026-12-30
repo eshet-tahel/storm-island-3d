@@ -5,7 +5,7 @@ const fail=(error,status=400)=>json({error},status)
 const world=makeWorld()
 function seat(id,skin,token,now,requested){
  const z=id?12:-12
- return {token,seen:now,seq:0,p:{id,requested:coreIndex(requested),core:0,x:0,y:ground(0,z),z,angle:id?PI:0,skin:outfit(skin)?skin:id,
+ return {token,seen:now,seq:0,p:{id,core:coreIndex(requested),x:0,y:ground(0,z),z,angle:id?PI:0,skin:outfit(skin)?skin:id,
  hp:100,shield:20,alive:true,walk:0,wood:80,ammo:150,slot:'pulse',mag:18,owned:['pulse'],cool:0,reload:0,vy:0}}
 }
 function view(r,i,now){
@@ -66,7 +66,6 @@ function play(r,i,b,now){
  for(const item of before)if(!g.loot.includes(item))r.taken.push(item.id)
  for(const cmd of (Array.isArray(b.actions)?b.actions:[]).slice(0,12)){
  if(!cmd||r.winner!=null)break
- if(cmd.kind==='select')g.select(cmd.slot)
  if(cmd.kind==='reload')g.reload()
  if(cmd.kind==='gather'&&(!s.gather||now-s.gather>=400)){g.gather();s.gather=now}
  if(cmd.kind==='build'&&['wall','ramp'].includes(cmd.type)&&[cmd.x,cmd.z,cmd.angle].every(Number.isFinite)){
@@ -118,8 +117,7 @@ async function room(req,db){
  if(i<0){
  if(b.action!=='join'||r.start)return fail('החדר מלא או נסגר',403)
  if(now-r.seats[0].seen>25000)return fail('המארח התנתק',410)
- i=1;r.seats.push(seat(i,b.skin,b.token,now,b.core));const level=duelCore(r.seats[0].p.requested,r.seats[1].p.requested)
- for(const seat of r.seats)seat.p.core=level
+ i=1;r.seats.push(seat(i,b.skin,b.token,now,b.core))
  r.start=r.last=now
  }else{
  const s=r.seats[i]

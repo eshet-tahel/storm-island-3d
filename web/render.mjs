@@ -485,8 +485,17 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  }
  // sci-fi energy emitter, not a real-world weapon
  if(!p.catalog||p.showCore){
-  if(p.core)for(let j=0;j<p.core&&j<3;j++)box(.22,1.41,.51+j*.13,.326,.33,.057,coreFor(p).color)
-  box(.22,1.41,.70,.27,.27,.72,metal);box(.22,1.41,.91,.30,.17,.30,accent);box(.22,1.41,1.11,.14,.13,.15,coreFor(p).color);}
+  const glow=coreFor(p).color,tier=p.core||0
+  link([.22,1.41,.36],[.22,1.41,.88],.137,.182,metal)
+  oval(.22,1.41,.94,.136,.116,.188,glow)
+  for(let j=0;j<=tier;j++)link([.22,1.41,.52+j*.102],[.22,1.41,.55+j*.102],.195,.175,glow)
+  for(const s of [-1,1]){
+   const tip=[.22+s*.139,1.41,1.09+tier*.06]
+   facet([.22,1.57,.68],[.22+s*.215,1.41,.79],tip,accent)
+   line([.22+s*.215,1.41,.79],tip,.023,glow)
+   if(tier>=2)line([.22,1.29,.61],[.22+s*.18,1.24,.99],.048,trim)
+  }
+ }
  if(!me){let r=pt(0,2.59,0);b.tube([r[0],r[1]-.14,r[2]],[r[0],r[1]+.14,r[2]],.15,0,[1,.29,.29],6)}
 }
 function drawLoot(b,l,t){let y=ground(l.x,l.z)+.5+sin(t*2+l.x)*.13,a=t*.8,co=l.type==='shield'?[.22,.80,1]:l.type==='health'?[.2,.97,.53]:l.type==='wood'?[.82,.57,.26]:l.type==='chest'?gold:gear[l.type]?(l.type==='burst'?[.72,.35,1]:[.20,.83,1]):[.83,.92,1];if(l.type==='chest'||gear[l.type])b.tube([l.x,y,l.z],[l.x,y+3.4,l.z],.09,.015,co,5)
