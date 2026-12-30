@@ -94,3 +94,7 @@
 #rack{max-height:115px;overflow-y:auto;touch-action:pan-y}
 #closet,#closet section{touch-action:pan-y}
 #equip:disabled{opacity:1}
+
+#shopRow{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+#until{font-size:12px;color:#e0f6ff;white-space:pre-line;line-height:1.25}
+@media(max-height:450px){#shopOpen{padding:6px 10px;font-size:14px}#until{font-size:11px}}

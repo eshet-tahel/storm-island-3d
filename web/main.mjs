@@ -68,7 +68,20 @@ function catalog(next,initial){
 }
 for(const name of ['regular','seasonal','collection'])$(name).onclick=()=>catalog(name)
 catalog('regular')
-setInterval(()=>{if(current.id!==season().id)catalog(tab,view)},1000)
+function tickSeason(){
+ const now=Date.now()
+ if(current.id!==season(now).id)catalog(tab,view)
+ const minutes=Math.ceil((current.end-now)/60000)
+ const days=Math.floor(minutes/1440),hours=Math.floor(minutes/60)%24
+ const hr=hours===1?'שעה אחת':hours+' שעות'
+ const min=minutes%60===1?'דקה אחת':minutes%60+' דקות'
+ const label=days?(days===1?'יום אחד':days+' ימים')+' · '+hr:hours?hr+' · '+min:min
+ const text='לעונה הבאה\n'+label
+ if($('until').textContent!==text)$('until').textContent=text
+}
+tickSeason()
+setInterval(tickSeason,1000)
+document.addEventListener('visibilitychange',tickSeason)
 window.addEventListener('storage',e=>{if(e.key===walletKey){wallet=readWallet();refresh()}})
 $('shopOpen').onclick=()=>{
  catalog(selected>=skins.length?'collection':'regular',selected);$('closet').showModal()
