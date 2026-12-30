@@ -5,13 +5,13 @@ const fail=(error,status=400)=>json({error},status)
 const world=makeWorld()
 function seat(id,skin,token,now){
  const z=id?12:-12
- return {token,seen:now,seq:0,p:{id,x:0,y:ground(0,z),z,angle:id?PI:0,skin:[0,1,2].includes(skin)?skin:id,
+ return {token,seen:now,seq:0,p:{id,x:0,y:ground(0,z),z,angle:id?PI:0,skin:outfit(skin)?skin:id,
  hp:100,shield:20,alive:true,walk:0,wood:80,ammo:150,slot:'pulse',mag:18,owned:['pulse'],cool:0,reload:0,vy:0}}
 }
 function view(r,i,now){
  const me=r.seats[i]
  return json({code:r.code,id:i,seq:me.seq,wait:!r.start,time:r.time,storm:r.storm,phase:r.phase,
- winner:r.winner,players:r.seats.map(s=>s.p),builds:r.builds,taken:r.taken,shots:r.shots,
+ winner:r.winner,reward:r.winner===i?r.credit:undefined,players:r.seats.map(s=>s.p),builds:r.builds,taken:r.taken,shots:r.shots,
  note:me.note,otherAway:r.start&&now-r.seats[1-i].seen>3500})
 }
 function engine(r,i){
@@ -80,6 +80,7 @@ function play(r,i,b,now){
  if(cmd.kind==='fire'&&Number.isFinite(g.yaw)){
  if(p.cool<.025)p.cool=0
  g.shot()
+ if(g.remaining===0)r.credit=crypto.randomUUID()
  for(const e of g.effects)r.shots.push({...e,id:++r.serial,by:i,time:r.time,remaining:g.remaining})
  g.effects=[];g.remaining=undefined;finishRoom(r)
  }

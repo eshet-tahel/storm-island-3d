@@ -1,16 +1,83 @@
 import {call,openConnection,inviteURL,inviteCode,validCode} from './connection.mjs';
 import {bindTap} from './tap.mjs';
-import {Game,ground,points,gear,clamp,skins} from './engine.mjs';import {Renderer,SoftwareRenderer} from './render.mjs';
+import {Game,ground,points,gear,clamp,skins,wardrobe,outfit,season} from './engine.mjs';import {Renderer,SoftwareRenderer} from './render.mjs';
 const $=id=>document.getElementById(id), keys=new Set(),touch={x:0,z:0,fire:false,jump:false,sprint:false};let game=new Game(),renderer,started=false,selected=0,mode='normal',muted=false,ctx,finish=false,last=performance.now(),lastHud=0,lastMap=0,best=0,wins=0;
 try{best=Number(localStorage.getItem('stormBest')||0);wins=Number(localStorage.getItem('stormWins')||0)}catch{} $('best').textContent='🏆 ניצחונות: '+wins+' · שיא הדחות: '+best;
 try{renderer=new Renderer($('world'))}catch(e){try{let old=$('world'),newCanvas=old.cloneNode();old.replaceWith(newCanvas);renderer=new SoftwareRenderer(newCanvas)}catch(err){$('error').hidden=false;$('error').textContent='לא ניתן להפעיל את המשחק בדפדפן הזה.';throw err}}
 function sound(freq=330,dur=.08){if(muted)return;try{ctx ||= new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.55),ctx.currentTime+dur);g.gain.setValueAtTime(.05,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur)}catch{}}
-function start(){if(net){home();openRooms();return}choose(null);game=new Game(Date.now()>>>0,selected,mode);started=true;finish=false;last=performance.now();$('lobby').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('shade').classList.add('playing');$('dropGuide').hidden=false;clearInput();updateHUD();sound(650,.13)}
+let roundId
+function start(){if(net){home();openRooms();return}roundId=crypto.randomUUID();choose(null);game=new Game(Date.now()>>>0,selected,mode);started=true;finish=false;last=performance.now();$('lobby').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('shade').classList.add('playing');$('dropGuide').hidden=false;clearInput();updateHUD();sound(650,.13)}
 function home(){disconnect();started=false;game.paused=true;$('lobby').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;$('shade').classList.remove('playing');clearInput()}
 function pause(){if(!started||finish)return;game.paused=!game.paused;clearInput();$('overlay').hidden=!game.paused;$('resume').hidden=false;$('resultTitle').textContent='המשחק בהשהיה';$('resultBadge').textContent='Ⅱ';$('resultText').textContent=net?'הקרב המקוון ממשיך גם כשהתפריט פתוח':'הסערה נעצרה. אפשר לחזור מתי שרוצים.'}
 function complete(){if(finish)return;finish=true;clearInput();let won=game.state==='win';best=Math.max(best,game.tags);if(won)wins++;try{localStorage.setItem('stormBest',best);localStorage.setItem('stormWins',wins)}catch{}$('best').textContent='🏆 ניצחונות: '+wins+' · שיא הדחות: '+best;$('overlay').hidden=false;$('resume').hidden=true;$('resultBadge').textContent=won?'🏆':'◆';$('resultTitle').textContent=won?'ניצחון רויאל!':'המשחק הסתיים';$('resultText').textContent=won?'נשארת אחרון באי! הדחות: '+game.tags:'סיימת במקום '+game.alive+' מתוך 20. הדחות: '+game.tags+'. נסה שוב!';if(net){if(net.draw)$('resultTitle').textContent='תיקו';$('resultText').textContent=net.draw?'תיקו':won?'ניצחת בדו־קרב!':'היריב ניצח בדו־קרב';$('again').textContent='חדר חדש';$('netStatus').hidden=true}
  sound(won?780:130,.28)}
-document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.skin);document.querySelectorAll('[data-skin]').forEach(c=>c.classList.toggle('on',c===b));sound(440)});$('easy').onclick=()=>{mode='easy';$('easy').classList.add('on');$('normal').classList.remove('on')};$('normal').onclick=()=>{mode='normal';$('normal').classList.add('on');$('easy').classList.remove('on')};$('play').onclick=start;$('again').onclick=start;$('home').onclick=home;$('pause').onclick=pause;$('resume').onclick=pause;$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×♬':'♬';if(!muted)sound(500)};$('land').onclick=()=>{game.drop();sound(280)};
+const walletKey='storm.wardrobe.1'
+let wallet,view=0,preview,volatile=false
+const money=n=>n.toLocaleString('en-US')+' 🪙'
+function readWallet(){
+ if(volatile)return wallet
+ try{
+  const value=JSON.parse(localStorage.getItem(walletKey))
+  if(value&&Number.isSafeInteger(value.coins)&&value.coins>=0&&Array.isArray(value.owned)&&Array.isArray(value.receipts)&&outfit(value.selected))return value
+ }catch{}
+ return {coins:0,owned:[0,1,2],selected:0,receipts:[]}
+}
+function refresh(){
+ selected=wallet.selected
+ $('balance').textContent=wallet.coins.toLocaleString('en-US')
+ document.querySelectorAll('[data-skin]').forEach(c=>c.classList.toggle('on',Number(c.dataset.skin)===selected))
+ $('purse').textContent='יתרה · '+money(wallet.coins)
+ $('outfit').textContent=outfit(view).name
+ const owned=wallet.owned.includes(view),cost=outfit(view).price
+ $('equip').disabled=view===selected||(!owned&&wallet.coins<cost)
+ $('equip').textContent=view===selected?'בשימוש':owned?'לבישה':wallet.coins<cost?'חסרים '+money(cost-wallet.coins):'קנייה ולבישה · '+money(cost)
+ Array.from($('rack').children).forEach(btn=>{
+  const i=Number(btn.dataset.item)
+  btn.setAttribute('aria-pressed',String(i===view))
+  btn.textContent=outfit(i).name+' '+(wallet.owned.includes(i)?'✓':money(outfit(i).price))
+ })
+ if(volatile)$('shopNote').textContent='השמירה אינה זמינה. ההתקדמות זמנית בלבד'
+}
+function transact(action){
+ const write=()=>{
+  wallet=wardrobe(readWallet(),action)
+  try{localStorage.setItem(walletKey,JSON.stringify(wallet))}catch{volatile=true}
+  refresh()
+ }
+ if(navigator.locks)return navigator.locks.request(walletKey,write)
+ write()
+}
+wallet=readWallet()
+let tab='regular',current
+function catalog(next,initial){
+ tab=next;current=season()
+ $('themeName').textContent=current.name
+ const ids=tab==='regular'?skins.map((_,i)=>i):tab==='seasonal'?current.ids:wallet.owned.filter(i=>outfit(i))
+ view=ids.includes(initial)?initial:ids[0]
+ const date=t=>new Date(t).toISOString().slice(0,10)
+ $('dates').textContent=tab==='seasonal'?current.name+' · '+date(current.start)+' – '+date(current.end-1)+' UTC':''
+ for(const name of ['regular','seasonal','collection'])$(name).setAttribute('aria-pressed',String(name===tab))
+ $('rack').replaceChildren()
+ for(const i of ids){
+  const btn=document.createElement('button')
+  btn.dataset.item=i
+  btn.onclick=()=>{view=i;refresh()}
+  $('rack').append(btn)
+ }
+ refresh()
+}
+for(const name of ['regular','seasonal','collection'])$(name).onclick=()=>catalog(name)
+catalog('regular')
+setInterval(()=>{if(current.id!==season().id)catalog(tab,view)},1000)
+window.addEventListener('storage',e=>{if(e.key===walletKey){wallet=readWallet();refresh()}})
+$('shopOpen').onclick=()=>{
+ catalog(selected>=skins.length?'collection':'regular',selected);$('closet').showModal()
+ preview??=new SoftwareRenderer($('model'),true)
+}
+$('shopClose').onclick=()=>$('closet').close()
+$('equip').onclick=()=>transact({skin:view})
+document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{transact({skin:Number(b.dataset.skin)});sound(440)})
+$('easy').onclick=()=>{mode='easy';$('easy').classList.add('on');$('normal').classList.remove('on')};$('normal').onclick=()=>{mode='normal';$('normal').classList.add('on');$('easy').classList.remove('on')};$('play').onclick=start;$('again').onclick=start;$('home').onclick=home;$('pause').onclick=pause;$('resume').onclick=pause;$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'×♬':'♬';if(!muted)sound(500)};$('land').onclick=()=>{game.drop();sound(280)};
 function choose(type){
  game.buildType=type;game.shown=null;if(type)game.preview()
  $('confirmBuild').hidden=!type
@@ -49,7 +116,15 @@ function updateHUD(){let p=game.player;
  $('cross').classList.toggle('healing',!!p.healing)
  $('cross').dataset.hit=game.time<game.hitUntil?(game.remaining===0?'הדחה!':'✦'):''
  $('alive').textContent=game.alive;$('tags').textContent=game.tags;let t=game.time<24?game.time-12:(game.time-12)%42,rem=t<12?12-t:42-t;$('clock').textContent=game.phase===5?'◎ 7':(t<12?'◎ ':'↘ ')+Math.ceil(rem)+'s';$('shield').textContent=Math.ceil(p.shield);$('hp').textContent=Math.ceil(p.hp);$('shieldBar').style.width=p.shield+'%';$('hpBar').style.width=p.hp+'%';$('wood').textContent='חומרים '+p.wood+' ◇ · עלות 15';$('ammo').textContent=p.reload>0?'···':p.mag;$('reserve').textContent='/ '+p.ammo;$('dropGuide').hidden=game.state!=='drop';$('cross').hidden=game.state==='drop';$('danger').hidden=!game.warning;$('notice').textContent=game.msgTime>0?game.message:'';$('feed').textContent=game.feed.map(f=>f.s).join('\n');$('feed').style.whiteSpace='pre-line';document.querySelectorAll('[data-slot]').forEach(b=>{b.disabled=!p.owned.includes(b.dataset.slot);b.classList.toggle('selected',p.slot===b.dataset.slot)});$('fire').querySelector('small').textContent=gear[p.slot].name}
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.06,(now-last)/1000);last=now;if(started&&!game.paused&&!finish){if(keys.has('ArrowLeft'))game.yaw+=dt*1.8;if(keys.has('ArrowRight'))game.yaw-=dt*1.8;let x=touch.x+(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),z=touch.z+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let l=Math.hypot(x,z);if(l>1){x/=l;z/=l}let prev=game.player.mag,tag=game.tags;game.update(dt,{x,z,jump:touch.jump||keys.has('Space'),sprint:touch.sprint||keys.has('ShiftLeft'),fire:touch.fire||keys.has('KeyF')});if(game.player.mag<prev)sound(210,.06);if(game.tags>tag)sound(700,.12);if(['win','lose'].includes(game.state))complete();if(now-lastHud>85){lastHud=now;updateHUD()}if(now-lastMap>220){lastMap=now;updateMap()}}
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.06,(now-last)/1000);last=now;if(started&&!game.paused&&!finish){if(keys.has('ArrowLeft'))game.yaw+=dt*1.8;if(keys.has('ArrowRight'))game.yaw-=dt*1.8;let x=touch.x+(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0),z=touch.z+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);let l=Math.hypot(x,z);if(l>1){x/=l;z/=l}let prev=game.player.mag,tag=game.tags;game.update(dt,{x,z,jump:touch.jump||keys.has('Space'),sprint:touch.sprint||keys.has('ShiftLeft'),fire:touch.fire||keys.has('KeyF')});if(game.player.mag<prev)sound(210,.06);if(!net&&game.tags>tag){
+ for(let i=tag+1;i<=game.tags;i++)transact({reward:roundId+'-'+i})
+ game.say('+100 🪙',1.4);sound(700,.12)
+ }if(['win','lose'].includes(game.state))complete();if(now-lastHud>85){lastHud=now;updateHUD()}if(now-lastMap>220){lastMap=now;updateMap()}}
+ if($('closet').open){
+ const time=now*.001
+ preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:.75*Math.sin(time),walk:0,catalog:true,skin:view},camera:()=>({eye:[0,1.4,2.7],target:[0,1.19,0]})})
+ return
+ }
  if(!game.paused||!started||finish)renderer.draw(game,!started)
  if(game.buildType&&game.shown){
  const reason=game.obstacle(game.shown)
@@ -183,6 +258,7 @@ class Duel{
  if(d.winner!=null){
  save(null);this.draw=d.winner===-1;game.state=d.winner===this.id?'win':'lose'
  game.tags=d.winner===this.id&&d.shots.some(e=>e.by===this.id&&e.remaining===0)?1:0
+ if(d.winner===this.id&&d.reward){game.tags=1;transact({reward:d.reward})}
  game.paused=false;complete()
  }
  updateHUD()

@@ -16,6 +16,50 @@ export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=
 }
 export const gear={pulse:{name:'פולס',color:'#55dbff',damage:12,rate:.26,range:47,max:18},burst:{name:'נובה',color:'#c78aff',damage:12,rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',damage:12,rate:.12,range:42,max:28}};
 export const skins=[{name:'נובה',body:[.09,.66,.9],accent:[.89,.94,1]},{name:'בלייז',body:[.86,.22,.12],accent:[1,.73,.16]},{name:'אוריון',body:[.47,.24,.84],accent:[.77,.99,.42]}];
+skins.push(
+ {name:'חליפת סיור',price:2000,body:[.03,.58,.92],accent:[.36,.98,1]},
+ {name:'רץ ניאון',price:3500,body:[.28,.08,.48],accent:[1,.23,1]},
+ {name:'שומר ים',price:5000,body:[.06,.56,.68],accent:[.81,.93,1]},
+ {name:'אביר סערה',price:7500,body:[.26,.16,.53],accent:[.81,.5,1]},
+ {name:'שומר קריסטל',price:12000,body:[.96,.94,1],accent:[1,.74,.25]}
+)
+const themes=[
+ ['חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ ['מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ ['מגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ ['אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ ['ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ ['שמש','קרן שחר','הילה בוערת',[.81,.23,.08],[1,.83,.18]]
+]
+export function season(now=Date.now()){
+ const date=new Date(now),year=date.getUTCFullYear(),month=date.getUTCMonth()
+ const id=year*100+month+1,theme=month%themes.length
+ const start=Date.UTC(year,month,1),end=Date.UTC(year,month+1,1)
+ return {id,start,end,theme,name:themes[theme][0],ids:[id*10,id*10+1]}
+}
+export function outfit(id){
+ if(!Number.isSafeInteger(id)||id<0)return
+ if(id<skins.length)return skins[id]
+ const period=Math.floor(id/10),month=period%100,variant=id%10
+ if(month<1||month>12||variant>1||period<202601||period>999912)return
+ const theme=(month-1)%themes.length
+ const [,a,b,base,trim]=themes[theme]
+ return {name:variant?b:a,body:variant?trim:base,accent:variant?base:trim,theme,variant,period,price:14500}
+}
+export function wardrobe(w,action,now=Date.now()){
+ if(action.reward){
+  if(w.receipts.includes(action.reward))return w
+  return {...w,coins:w.coins+100,receipts:[...w.receipts,action.reward]}
+ }
+ const id=action.skin
+ const item=outfit(id)
+ if(!item)return w
+ if(w.owned.includes(id))return {...w,selected:id}
+ if(item.period&&item.period!==season(now).id)return w
+ const cost=item.price
+ if(!cost||cost>w.coins)return w
+ return {...w,selected:id,owned:[...w.owned,id],coins:w.coins-cost}
+}
 export class Game{
  constructor(seed=1,skin=0,mode='normal'){this.rnd=random(seed);this.world=makeWorld();this.skin=skin;this.mode=mode;this.start()}
  start(){this.time=0;this.hitUntil=0;this.state='drop';this.message='כוון את המצנח ובחר מקום נחיתה';this.msgTime=6;this.storm=101;this.phase=0;this.stormX=0;this.stormZ=0;this.structures=[];this.loot=this.world.loot.map(o=>({...o}));this.effects=[];this.tags=0;this.feed=[];this.player={x:0,z:54,y:44,vy:0,hp:100,shield:50,wood:80,ammo:150,slot:'pulse',owned:['pulse'],mag:18,cool:0,reload:0,angle:PI,walk:0,alive:true,skin:this.skin,jump:false};this.bots=[];for(let i=0;i<19;i++){let a=this.rnd()*PI*2,r=23+this.rnd()*67,x=sin(a)*r,z=cos(a)*r;if(this.world.obstacles.some(o=>distance(o,{x,z})<5)){x+=7;z+=7}for(let tries=0;tries<60&&(this.solid(x,z,ground(x,z))||this.bots.some(b=>distance(b,{x,z})<9));tries++){

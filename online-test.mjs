@@ -26,8 +26,11 @@ for(let i=1;i<=10;i++){
  assert.equal(r.players[1].hp+r.players[1].shield,120-12*i)
  assert.equal((await rpc(0,'sync',i+1,fire)).players[0].mag,17-i)
  assert.equal(r.winner,i===10?0:undefined)
+ assert.equal(!!r.reward,i===10)
+ if(i===10)assert.equal((await rpc(0,'sync',i+1,fire)).reward,r.reward)
 }
 assert.equal((await rpc(1,'sync',1)).winner,0)
+assert.equal((await rpc(1,'sync',1)).reward,undefined)
 await pair()
 await rpc(0,'sync',1,fire)
 now+=300

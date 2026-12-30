@@ -73,3 +73,36 @@ for(const type of ['wall','ramp']){
  assert.ok(match.preview().blocked);assert.equal(match.build(type,match.shown),false);assert.equal(match.player.wood,14)
 }
 console.log('PASS: both previews track movement, exact placement, blocked and insufficient resources')
+
+const {wardrobe,skins:catalog}=await import('./web/engine.mjs')
+let purse={coins:0,owned:[0,1,2],selected:0,receipts:[]}
+for(let i=0;i<20;i++){
+ purse=wardrobe(purse,{reward:'round-'+i})
+ assert.equal(purse.coins,100*(i+1))
+ assert.equal(wardrobe(purse,{reward:'round-'+i}),purse)
+}
+assert.deepEqual(catalog.slice(3).map(s=>s.price),[2000,3500,5000,7500,12000])
+assert.equal(wardrobe(purse,{skin:4}),purse)
+purse=wardrobe(purse,{skin:3})
+assert.equal(purse.coins,0)
+assert.equal(wardrobe(purse,{skin:3}).coins,0)
+assert.deepEqual(purse.owned,[0,1,2,3])
+
+const {season,outfit}=await import('./web/engine.mjs')
+for(let i=0;i<12;i++){
+ const now=Date.UTC(2026,i,1),s=season(now)
+ assert.notEqual(season(s.end).id,s.id)
+ assert.equal(season(s.end-1).id,s.id)
+ for(const id of s.ids){
+  const fresh={...purse,coins:14500}
+  assert.equal(outfit(id).price,14500)
+  assert.equal(wardrobe({...fresh,coins:14499},{skin:id},now).selected,fresh.selected)
+  assert.equal(wardrobe(fresh,{skin:id},now-1),fresh)
+  const bought=wardrobe(fresh,{skin:id},s.end-1)
+  assert.equal(bought.coins,0)
+  assert.equal(wardrobe(fresh,{skin:id},s.end),fresh)
+  const kept=wardrobe({...bought,selected:0},{skin:id},s.end)
+  assert.equal(kept.selected,id);assert.equal(kept.coins,bought.coins)
+ }
+}
+console.log('PASS UTC seasons, ownership, prices and reward replay')
