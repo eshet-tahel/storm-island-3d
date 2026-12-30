@@ -12,6 +12,8 @@ function pause(){if(!started||finish)return;game.paused=!game.paused;clearInput(
 function complete(){if(finish)return;finish=true;clearInput();let won=game.state==='win';best=Math.max(best,game.tags);if(won)wins++;try{localStorage.setItem('stormBest',best);localStorage.setItem('stormWins',wins)}catch{}$('best').textContent='🏆 ניצחונות: '+wins+' · שיא הדחות: '+best;$('overlay').hidden=false;$('resume').hidden=true;$('resultBadge').textContent=won?'🏆':'◆';$('resultTitle').textContent=won?'ניצחון רויאל!':'המשחק הסתיים';$('resultText').textContent=won?'נשארת אחרון באי! הדחות: '+game.tags:'סיימת במקום '+game.alive+' מתוך 20. הדחות: '+game.tags+'. נסה שוב!';if(net){if(net.draw)$('resultTitle').textContent='תיקו';$('resultText').textContent=net.draw?'תיקו':won?'ניצחת בדו־קרב!':'היריב ניצח בדו־קרב';$('again').textContent='חדר חדש';$('netStatus').hidden=true}
  sound(won?780:130,.28)}
 const walletKey='storm.wardrobe.1'
+let portrait=false
+$("zoomFace").onclick=()=>{portrait=!portrait;$("zoomFace").textContent=portrait?"גוף מלא":"תקריב פנים"}
 let modelAngle=0,dragX=null,manual=false
 let wallet,view=0,preview,volatile=false
 const money=n=>n.toLocaleString('en-US')+' 🪙'
@@ -147,7 +149,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.06,(now-last)/
  }if(['win','lose'].includes(game.state))complete();if(now-lastHud>85){lastHud=now;updateHUD()}if(now-lastMap>220){lastMap=now;updateMap()}}
  if($('closet').open){
  const time=now*.001
- preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:manual?modelAngle:(modelAngle=.48*Math.sin(time*.77)),walk:0,catalog:true,skin:tab==="energy"?selected:view,core:tab==="energy"?view:wallet.core,showCore:tab==="energy"},camera:()=>({eye:[0,1.39,6.61],target:[0,1.19,0]})})
+ preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:manual?modelAngle:(modelAngle=.48*Math.sin(time*.77)),walk:0,catalog:true,skin:tab==="energy"?selected:view,core:tab==="energy"?view:wallet.core,showCore:tab==="energy"},camera:()=>portrait?{eye:[0,2.11,1.96],target:[0,2.015,0]}:({eye:[0,1.39,6.61],target:[0,1.19,0]})})
  return
  }
  if(!game.paused||!started||finish)renderer.draw(game,!started)

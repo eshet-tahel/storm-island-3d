@@ -107,3 +107,5 @@
  #shopOpen{font-size:14px;padding:8px}
 }
 @media(orientation:landscape) and (max-width:710px){#lobby .brief{display:none}}
+
+#zoomFace{position:absolute;right:56px;top:10px;z-index:2;padding:8px 12px;border-radius:20px;background:#0d162ddd;color:white;border:1px solid #91b6d7;font-size:13px}

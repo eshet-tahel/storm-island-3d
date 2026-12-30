@@ -161,6 +161,113 @@ function scenery(b,world,low=false,theme=season().theme){
   b.tube([x*1.35,-5,z*1.35],[x*1.35+7,H,z*1.35],24,3,[.26,.2,.48],7)
  }
 }
+// Shared sculpt in joint space. Two tessellations, independent of outfit and camera.
+const heads=new Map()
+function sculpt(high,blink){
+ const key=Number(high)*2+Number(blink)
+ if(heads.has(key))return heads.get(key)
+ const mesh=new Batch()
+ const espresso=[.063,.044,.076],dark=[.109,.068,.083],skin=[1,.719,.54]
+ const g=(v,w)=>Math.exp(-v*v/(w*w))
+ const profile=[
+  [1.812,.014,.025,.101],[1.824,.064,.077,.066],[1.843,.103,.112,.039],
+  [1.883,.139,.134,.023],[1.925,.15,.153,.007],[1.965,.166,.164,.003],
+  [2.012,.166,.17,-.005],[2.055,.169,.175,-.005],[2.112,.163,.184,-.019],
+  [2.165,.148,.163,-.023],[2.205,.099,.114,-.023],[2.226,.001,.001,-.023]]
+ const face=(a,y)=>{
+  let i=1
+  while(i<profile.length-1&&y>profile[i][0])i++
+  let A=profile[i-1],B=profile[i],t=clamp((y-A[0])/(B[0]-A[0]),0,1)
+  let [,w,d,z]=mix(A,B,t),x=w*sin(a),u=Math.abs(x)
+  z+=d*cos(a)
+  if(cos(a)>0){
+   z+=.016*g(u-.083,.048)*g(y-1.968,.029)
+   z-=.014*g(u-.069,.042)*g(y-1.998,.021)
+   z+=.016*g(u-.069,.059)*g(y-2.031,.021)
+   z+=.028*g(x,.022)*g(y-1.979,.058)+.028*g(x,.026)*g(y-1.948,.019)
+   z+=.022*g(u-.025,.013)*g(y-1.941,.009)
+   z+=.016*g(x,.067)*g(y-1.898,.025)+.016*g(x,.047)*g(y-1.844,.023)
+  }
+  return [x,y,z]
+ }
+ // Warmer cheeks, cool temple and jaw occlusion, light along the bridge.
+ function paint(a,y){
+  const [x,,z]=face(a,y),u=Math.abs(x)
+  const cast=.23*g(y-2.008,.021)*g(u-.075,.054)+.22*g(y-1.934,.006)*g(x,.033)
+  const blush=g(u-.094,.049)*g(y-1.945,.038)
+  const sun=clamp(.83+.12*cos(a+.74)+.28*(face(a,y-.003)[2]-z)/.006-cast-.23*g(y-2.133,.05),.44,1.08)
+  return mix(skin,[.98,.4,.31],.33*blush).map((v,i)=>clamp(v*sun+(i===2?.06:0),0,1))
+ }
+ function patch(n,m,point,color){
+  let prev
+  for(let j=0;j<=m;j++){
+   const row=Array.from({length:n+1},(_,k)=>point(k/n,j/m))
+   if(prev)for(let k=0;k<n;k++)mesh.quad(prev[k],prev[k+1],row[k+1],row[k],color((k+.5)/n,(j-.5)/m),1)
+   prev=row
+  }
+ }
+ const angle=u=>(u-.5)*2*PI,height=v=>1.812+.414*v
+ patch(high?84:24,high?54:17,(u,v)=>face(angle(u),height(v)),(u,v)=>paint(angle(u),height(v)))
+ function stroke(path,width,col,n=10){
+  patch(high?n:4,1,(u,v)=>{let [x,y,z]=path(u);return [x,y+(v-.5)*width*(.18+.82*sin(u*PI)**.5),z]},()=>col)
+ }
+ for(const side of [-1,1]){
+  const loc=(u,y,offset)=>{
+   let x=.027+.094*u
+   return [side*x,y,face(Math.asin(x/.166),y)[2]+offset]
+  }
+  const edge=u=>1.991+.009*u
+  const lid=u=>edge(u)+(blink?-.006:.014)*sin(PI*u)
+  if(!blink){
+   patch(high?24:8,high?11:4,(u,v)=>loc(u,edge(u)+(.024*v-.01)*sin(u*PI),.006+.005*sin(PI*u)),(u,v)=>{
+    let r=hypot((u-.475)*.094,(v-.51)*.024)
+    if(high&&hypot(u-.427,(v-.7)*.26)<.026)return [1,1,1]
+    return r<.006?espresso:r<.011?[.13,.39,.41]:r<.014?dark:[.99,.93,.87]
+   })
+  }
+  stroke(u=>loc(u,lid(u),.014),.006,espresso)
+  stroke(u=>loc(u,edge(u)+.021*sin(PI*u),.006),.002,[.57,.29,.23])
+  stroke(u=>loc(u,2.023+.014*sin(PI*u*.85)+.004*u,.009),.012,dark)
+  mesh.ellipsoid(side*.166,1.967,-.009,.032,.048,.022,[.97,.57,.41],0,8,5)
+  mesh.ellipsoid(side*.174,1.966,.009,.013,.023,.006,[.68,.31,.23],0,7,4)
+  mesh.ellipsoid(side*.019,1.938,.193,.008,.003,.005,[.35,.16,.126],0,6,3)
+ }
+ for(const [dy,size,col] of [[.004,.009,[.71,.321,.264]],[-.004,.011,[.9,.477,.4]],[0,.003,[.32,.135,.124]]]){
+  stroke(u=>{
+   const x=(u-.5)*.106,y=1.899+dy+.005*(2*u-1)**2-.001*g(x,.009)
+   return [x,y,face(Math.asin(x/.144),y)[2]+.006+(dy?0:.003)]
+  },size,col,20)
+ }
+ // Curved locks sweep out from a side part. Separate crown and nape close the silhouette.
+ mesh.ellipsoid(0,2.122,-.068,.194,.149,.179,dark,0,high?22:9,high?13:5)
+ mesh.ellipsoid(0,2.031,-.119,.172,.153,.122,espresso,0,high?18:8,high?10:5)
+ function lock(A,B,C,r,hue){
+  patch(high?10:5,high?10:4,(u,v)=>{
+   const center=mix(mix(A,B,v),mix(B,C,v),v)
+   const a=u*PI*2,w=r*(.02+.98*(1-v)**.64)*(.8+.51*sin(v*PI))
+   const dx=(1-v)*(B[0]-A[0])+v*(C[0]-B[0]),dy=(1-v)*(B[1]-A[1])+v*(C[1]-B[1])
+   const l=hypot(dx,dy)||1
+   return [center[0]+w*dy/l*cos(a),center[1]-w*dx/l*cos(a),center[2]+w*.8*sin(a)]
+  },(u,v)=>mix(espresso,[.36,.27,.41],clamp(.2*hue+.13*sin(u*6.28)+.35*g(v-.42,.072)*Math.max(0,sin(u*6.28))+.08*sin(40*u),0,1)))
+ }
+ for(let s of [-1,1]){
+  for(let i=0;i<5;i++)lock([s*.064,2.205,.04-i*.052],[s*(.243-i*.009),2.167,.113-i*.072],[s*(.167+.022*sin(i*4)),2.002-.032*i,.073-i*.069],.061,.72)
+ }
+ for(let j=-3;j<=3;j++)lock([j*.042,2.16,-.151],[j*.071,2.04,-.213],[j*.055-.025,1.893+.027*cos(j*4),-.177],.053,.35)
+ for(let i=0;i<7;i++)lock([.084,2.186,.083-i*.021],[-.04,2.148+i*.034,.212-i*.014],[-.11-i*.021,2.019+i*.024,.16-i*.016],.046+i*.003,i/7)
+ lock([.055,2.19,.096],[.166,2.243,.159],[.174,2.067,.108],.058,.8)
+ lock([.069,2.18,.111],[.091,2.147,.188],[.119,2.09,.15],.035,.54)
+ const vertices=new Float32Array(mesh.a)
+ heads.set(key,vertices)
+ return vertices
+}
+function faceMesh(b,pt,close,blink){
+ const vertices=sculpt(close,blink)
+ for(let i=0;i<vertices.length;i+=6){
+  const p=pt(vertices[i],vertices[i+1],vertices[i+2])
+  b.a.push(p[0],p[1],p[2],vertices[i+3],vertices[i+4],vertices[i+5])
+ }
+}
 function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa=sin(a);const suit=outfit(p.skin)||outfit(0);let {body,accent}=suit;if(p.flash>0)body=[1,.8,.8];const width=.79
  let pt=(xx,yy,zz)=>[x+width*xx*ca+zz*sa,y+(yy<1?yy*1.095:yy<1.8?1.095+(yy-1)*.944:1.85+(yy-1.8)*.92),z-width*xx*sa+zz*ca];let box=(xx,yy,zz,w,h,d,col)=>b.box(...pt(xx,yy,zz),w*width,h,d,col,a);let oval=(xx,yy,zz,w,h,d,col)=>b.ellipsoid(...pt(xx,yy,zz),w*width,h,d,col,a,p.catalog?14:me?8:5,p.catalog?8:me?5:3);
  const air=Math.min(1,Math.abs(p.vy||0)*.35),swing=air?.35:p.moving?sin(p.walk)*.48:0;
@@ -200,7 +307,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  }
  // Swept cloth sections. The radial ridges follow the bent limb, including its cuffs.
  function sleeve(A,B,profile,color,fold){
-  const n=close?12:7
+  const n=close?20:7
   const axis=B.map((v,i)=>v-A[i]),length=hypot(...axis)
   const [dx,dy,dz]=axis.map(v=>v/length),flat=hypot(dx,dy)||1
   let last
@@ -220,6 +327,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   }
  }
  const stride=swing*.85
+ const sway=p.moving&&!air?.026*sin(p.walk):0
  for(const s of [-1,1]){
   const off=s*stride,lift=air*.26+Math.max(0,s*cos(p.walk))*(p.moving?.17:0)
   const hip=[s*.151,1,0],knee=[s*(close?.222:.19),.565+lift*.43,.045+off*.6],foot=[s*(close?.293:.239),.149+lift,off]
@@ -245,6 +353,18 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   }
  }
  wrap([[.914,.25,.135],[1.03,.273,.152],[1.092,.285,.169],[1.14,.265,.146],[1.184,.273,.15],[1.25,.238,.139],[1.37,.262,.149],[1.54,.351,.191],[1.636,.351,.155],[1.718,.117,.098]],body)
+ if(close&&!armor){
+  const zip=[[1.065,.181],[1.092,.176],[1.14,.154],[1.184,.158],[1.25,.146],[1.37,.155],[1.54,.198],[1.58,.19]]
+  for(let i=1;i<zip.length;i++){
+   line([0,...zip[i-1]],[0,...zip[i]],.013,midnight)
+   line([.003,...zip[i-1]],[.003,...zip[i]],.006,metal)
+  }
+  box(0,1.519,.203,.026,.054,.013,trim)
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+   const h=1.14+i*.066
+   facet([side*.206,h,.103],[side*.033,h+.056,.156],[side*.173,h+.035,.135],body.map(v=>v*.74))
+  }
+ }
  if(armor)for(const s of [-1,1]){
   const center=[0,1.42,.216]
   facet([s*.319,1.607,.09],[s*.18,1.665,.155],center,trim)
@@ -253,7 +373,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  }
  wrap([[.988,.29,.178],[1.063,.292,.18]],midnight)
  box(0,1.023,.184,.123,.068,.029,trim)
- link([0,1.68,0],[0,1.9,0],.113,.098,shade)
+ wrap([[1.636,.207,.119],[1.712,.121,.098],[1.78,.093,.089,-.012],[1.89,.102,.097,-.014]],skin)
  for(const s of [-1,1]){
   const fold=[s*.24,1.697,.109],peak=[s*.306,1.827,-.16]
   facet([0,1.58,.187],fold,peak,armor?cloth:body)
@@ -264,16 +384,26 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   line(fold,[0,1.58,.19],.009,trim)
  }
  for(const s of [-1,1]){
-  const shoulder=[s*.331,1.579,0],elbow=[s*(close?.435:.456),1.293+air*.155,.012-s*stride*.37]
-  const hand=close&&!p.showCore?[s*.537,.955,.084-s*stride*.7]:[s*.24,1.382,.562]
+  const shoulder=[s*.331,1.579+s*sway*.55,-s*sway],elbow=[s*(close?.435:.456),1.293+air*.155+s*sway,.012-s*stride*.37]
+  const hand=close&&!p.showCore?[s*.537,.955,.084-s*stride*.7]:[s*.24,1.382+Math.abs(sway),.562]
   sleeve(shoulder,elbow,[[0,.124],[.38,.128],[.72,.093],[.87,.113,1,.05],[1.07,.089]],body,.052)
   oval(...shoulder,.133,.128,.135,armor?trim:body)
   sleeve(elbow,hand,[[-.075,.091],[.18,.094],[.37,.091],[.73,.059],[1,.055]],armor?metal:level===3?skin:body,.03)
   oval(...elbow,.108,.107,.105,body)
   oval(...hand,.075,.088,.066,midnight)
   if(close&&!p.showCore){
-   oval(hand[0]-s*.059,hand[1]-.012,hand[2]+.035,.031,.058,.036,skin)
-   for(let j=-1;j<=1;j++)oval(hand[0]+j*.029,hand[1]-.072,hand[2],.022,.045,.034,skin)
+   const [hx,hy,hz]=hand
+   // Half gloves, opposed thumbs and fingers curling toward the palm.
+   const joint=(x,y,z)=>[hx+s*x,hy+y,hz+z]
+   link(joint(-.027,0,.034),joint(-.068,-.045,.064),.035,.024,midnight)
+   link(joint(-.068,-.045,.064),joint(-.071,-.082,.059),.024,.013,skin)
+   for(let f=0;f<4;f++){
+    const length=[.091,.104,.096,.072][f],z=.043-f*.028
+    const base=joint(.009,-.05,z),bend=joint(-.003,-.05-length*.55,z),tip=joint(-.038,-.05-length*.91,z+.005)
+    link(base,bend,.022,.018,midnight)
+    link(bend,tip,.017,.013,skin)
+    oval(...tip,.014,.012,.011,skin)
+   }
   }
   if(detail){
    const cuff=elbow.map((v,i)=>v*.27+hand[i]*.73)
@@ -310,39 +440,8 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   box(0,1.404,-.299,.321,.283,.067,metal)
   for(let s of [-1,1])line([s*.11,1.474,-.339],[0,1.377,-.34],.017,trim)
  }
- // Tapered jaw, temples and asymmetric swept fringe. The close view adds ink and catchlights.
- wrap([[1.808,.058,.061,.086],[1.861,.127,.134,.044],[1.98,.18,.173,.015],[2.129,.183,.18],[2.22,.114,.126]],skin)
- oval(0,2.142,-.05,.222,.181,.214,hair)
- oval(0,2.015,-.127,.182,.17,.121,hair)
- for(const s of [-1,1]){
-  oval(s*.178,1.977,.002,.038,.058,.033,skin)
-  link([s*.163,2.149,.018],[s*.176,1.981,.073],.076,.009,hair)
-  if(detail){
-   const blink=(t%3.85)<.125
-   line([s*.026,2.046,.188],[s*.125,2.065,.141],.009,hair)
-   line([s*.037,2.008,.191],[s*.112,2.018,.155],.009,hair)
-   if(!blink){
-    oval(s*.073,1.993,.175,.043,.022,.012,[1,.94,.87])
-    oval(s*.071,1.996,.187,.018,.023,.009,hair)
-    if(close)oval(s*.075,2.002,.196,.006,.007,.004,cyan)
-   }
-  }
- }
+ faceMesh(b,pt,close,(t%3.85)<.125)
  if(detail){
-  facet([-.02,1.943,.187],[.012,1.935,.183],[0,1.968,.21],shade)
-  line([-.043,1.899,.176],[.046,1.903,.176],.006,[.38,.14,.16])
- }
- for(let j=0;j<(detail?8:4);j++){
-  const u=j/(detail?7:3)
-  link([.123-.26*u,2.223-.061*u,.057],[.22-.52*u,2.201-.155*u+.05*sin(j*4),.155],.094,.003,j%3?hair:shine,5)
- }
- if(detail)for(let j=-2;j<=2;j++)link([j*.067,2.16,-.156],[j*.093-.04,1.901+.048*cos(j*3),-.17],.075,.004,j%2?hair:shine,5)
- if(detail){
-  // Long curved forelocks and a narrow violet reflection.
-  const tip=level===3?2.115:2.029
-  link([.089,2.24,.09],[-.072,2.167,.172],.081,.063,hair)
-  link([-.072,2.167,.172],[-.161,tip,.151],.067,.001,shine)
-  line([.12,2.268,.111],[-.045,2.208,.211],.009,shine)
   if(level===4||level===6)for(const s of [-1,1]){
    line([s*.228,1.345,.116],[s*.244,1.203,.069],.018,violet)
    line([s*.244,1.203,.069],[s*.138,1.062,.164],.015,violet)
@@ -499,7 +598,7 @@ export class SoftwareRenderer{
  this.frame=c.createImageData(w,h);this.pixels=new Uint32Array(this.frame.data.buffer);this.depth=new Float32Array(w*h)
  }
  let behind=null,pixels=this.pixels,depth=this.depth;depth.fill(0)
- const [red,green,blue]=this.horizon||climates[5][0]
+ const [red,green,blue]=this.horizon||[.13,.28,.42]
  for(let y=0;y<h;y++){let u=Math.min(1,y/h*1.85);pixels.fill(0xff000000|((120+(255*blue-120)*u)<<16)|((36+(255*green-36)*u)<<8)|(57+(255*red-57)*u),y*w,(y+1)*w)}
  const project=(x,y,z)=>[mat[0]*x+mat[4]*y+mat[8]*z+mat[12],mat[1]*x+mat[5]*y+mat[9]*z+mat[13],mat[3]*x+mat[7]*y+mat[11]*z+mat[15]];
  // Scan rows between the long edge and each short edge. Reciprocal depth is affine in screen space.
