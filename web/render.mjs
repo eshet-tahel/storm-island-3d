@@ -268,6 +268,52 @@ function faceMesh(b,pt,close,blink){
   b.a.push(p[0],p[1],p[2],vertices[i+3],vertices[i+4],vertices[i+5])
  }
 }
+// CC0 pilot, see CHARACTER.md. Decoded once outside the render loop.
+let pilot
+if(typeof DecompressionStream!=='undefined')import('./pilot.mjs').then(async({default:data})=>{
+ const raw=Uint8Array.from(atob(data),x=>x.charCodeAt(0))
+ const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const buf=await new Response(stream).arrayBuffer(),dv=new DataView(buf)
+ let k=0
+ function lod(){
+  const n=dv.getUint32(k,true),m=dv.getUint32(k+4,true);k+=8
+  const pos=new Float32Array(3*n),rgb=new Uint8Array(3*n),index=new Uint16Array(m)
+  for(let i=0;i<n*3;i++,k+=2)pos[i]=dv.getInt16(k,true)*.0001
+  rgb.set(new Uint8Array(buf,k,n*3));k+=n*3
+  for(let i=0;i<m;i++,k+=2)index[i]=dv.getUint16(k,true)
+  return {pos,rgb,index,temp:new Float32Array(n*3)}
+ }
+ pilot=[lod(),lod()]
+}).catch(()=>console.warn('Using built-in avatar'))
+function scout(b,p,x,y,z,ca,sa,stride,air){
+ const close=p.catalog&&!p.showCore
+ const {pos,rgb,index,temp}=pilot[close?0:1]
+ const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
+ for(let i=0;i<pos.length;i+=3){
+  let u=pos[i],v=pos[i+1],w=pos[i+2],s=u<0?-1:1,r=Math.abs(u)
+  const arm=smooth((r-.227)/.145)*smooth((v-1.12)/.12)
+  if(arm){
+   const bend=smooth((1.64-v)/.335),upper=arm*smooth((1.88-v)/.36)
+   u-=s*upper*(close?.14:.155)
+   u-=s*arm*bend*(close?.13:s>0?.322:.51)
+   v+=arm*bend*(close?-.18:.15)
+   w+=arm*bend*(close?-.19:.275)-s*stride*upper*(close?.55:.09)
+  }else if(v<1.22){
+   const angle=s*stride*smooth((1.22-v)/.27),dy=v-1.08
+   v=1.08+dy*cos(angle)+w*sin(angle)+(.21*air+.13*Math.max(0,s*stride*2))*smooth((.81-v)/.55)
+   w=w*cos(angle)-dy*sin(angle)
+  }
+  temp[i]=x+u*ca+w*sa;temp[i+1]=y+v;temp[i+2]=z+w*ca-u*sa
+ }
+ for(let j=0;j<index.length;j+=3){
+  let a=index[j]*3,d=index[j+1]*3,e=index[j+2]*3
+  const red=(rgb[a]+rgb[d]+rgb[e])/765,green=(rgb[a+1]+rgb[d+1]+rgb[e+1])/765,blue=(rgb[a+2]+rgb[d+2]+rgb[e+2])/765
+  for(let h=j;h<j+3;h++){
+   const i=index[h]*3
+   b.a.push(temp[i],temp[i+1],temp[i+2],red,green,blue)
+  }
+ }
+}
 function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa=sin(a);const suit=outfit(p.skin)||outfit(0);let {body,accent}=suit;if(p.flash>0)body=[1,.8,.8];const width=.79
  let pt=(xx,yy,zz)=>[x+width*xx*ca+zz*sa,y+(yy<1?yy*1.095:yy<1.8?1.095+(yy-1)*.944:1.85+(yy-1.8)*.92),z-width*xx*sa+zz*ca];let box=(xx,yy,zz,w,h,d,col)=>b.box(...pt(xx,yy,zz),w*width,h,d,col,a);let oval=(xx,yy,zz,w,h,d,col)=>b.ellipsoid(...pt(xx,yy,zz),w*width,h,d,col,a,p.catalog?14:me?8:5,p.catalog?8:me?5:3);
  const air=Math.min(1,Math.abs(p.vy||0)*.35),swing=air?.35:p.moving?sin(p.walk)*.48:0;
@@ -292,6 +338,9 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   }
  }
  if(!close)b.disc(x,ground(x,z)+.06,z,.56,.43,[.03,.14,.2],9)
+ if(pilot&&me&&p.skin===0){
+  scout(b,p,x,y,z,ca,sa,swing,air)
+ }else{
  // Silhouette LOD for distant opponents, preserving markers and limb motion.
  if(!detail && p.skin<3){
   link([0,.95,0],[0,1.67,0],.28,.36,body,6)
@@ -482,6 +531,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
    for(let j=0;j<5;j++)spike((j-2)*.11,2.22,0,(j-2)*.16,2.54-.07*Math.abs(j-2),0,.09)
    box(0,1.58,-.66,.28,.3,.05,accent)
   }else box(0,2.12,.29,.59,.1,.22,accent)
+ }
  }
  // sci-fi energy emitter, not a real-world weapon
  if(!p.catalog||p.showCore){
