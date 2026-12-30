@@ -135,3 +135,5 @@ for(const [core,{price,damage}] of cores.entries()){
   assert.equal(unit.alive,125>damage*i)
  }
 }
+
+for(let m=0;m<18;m++){const a=season(Date.UTC(2026,11+m,1)),b=season(a.end);assert.equal(a.number,m+1);assert.equal(b.number,m+2);assert.notEqual(a.theme,b.theme);assert.equal(outfit(a.ids[0]).theme,a.theme)}

@@ -111,3 +111,16 @@
 #zoomFace{position:absolute;right:56px;top:10px;z-index:2;padding:8px 12px;border-radius:20px;background:#0d162ddd;color:white;border:1px solid #91b6d7;font-size:13px}
 
 #guns{background:#ffce68}#loadout{font-size:clamp(11px,2vw,16px);background:#101730dd;border-radius:10px;padding:5px;color:#fff}
+
+#themeName{display:inline-block;direction:rtl;letter-spacing:0;color:#fff6b3;background:#17163ada;padding:4px 10px;border-radius:8px;font-size:clamp(14px,2vw,19px)}
+
+@media(orientation:landscape) and (max-height:420px){
+ #lobby{padding:5px 3vw;overflow-y:auto;touch-action:pan-y;align-items:flex-start}
+ #lobby .hero{margin:0 0 0 auto}
+ #lobby .hero h1,#lobby .logo small{display:none}
+ #lobby .hero .logo{font-size:37px;margin:6px 0}
+ #lobby .hero p{line-height:1.18}
+ #lobby .sub,#best{font-size:11px}
+}
+#zoomFace{top:auto;bottom:6px;right:7px;padding:7px 9px;font-size:12px}
+@media(max-aspect-ratio:1/1){#zoomFace{top:8px;bottom:auto;right:auto;left:7px}}

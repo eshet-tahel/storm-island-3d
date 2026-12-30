@@ -269,6 +269,22 @@ function faceMesh(b,pt,close,blink){
  }
 }
 // CC0 pilot, see CHARACTER.md. Decoded once outside the render loop.
+let maps
+async function loadMaps(){
+ const {default:[skin,weave,lookup]}=await import('./surface.mjs')
+ async function rgb(src){
+  const img=new Image()
+  img.src='data:image/jpeg;base64,'+src
+  await img.decode()
+  const c=document.createElement('canvas');c.width=c.height=512
+  const ctx=c.getContext('2d');ctx.drawImage(img,0,0)
+  return ctx.getImageData(0,0,512,512).data
+ }
+ const uv=new Uint16Array(pilot[0].pos.length/3*2)
+ const rows=new Uint16Array(Uint8Array.from(atob(lookup),c=>c.charCodeAt(0)).buffer)
+ for(let j=0;j<rows.length;j+=3){uv[rows[j]*2]=rows[j+1];uv[rows[j]*2+1]=rows[j+2]}
+ maps={skin:await rgb(skin),weave:await rgb(weave),uv}
+}
 let pilot
 if(typeof DecompressionStream!=='undefined')import('./pilot.mjs').then(async({default:data})=>{
  const raw=Uint8Array.from(atob(data),x=>x.charCodeAt(0))
@@ -284,6 +300,7 @@ if(typeof DecompressionStream!=='undefined')import('./pilot.mjs').then(async({de
   return {pos,rgb,index,temp:new Float32Array(n*3)}
  }
  pilot=[lod(),lod()]
+ await loadMaps()
 }).catch(()=>console.warn('Using built-in avatar'))
 function scout(b,p,x,y,z,ca,sa,stride,air){
  const close=p.catalog&&!p.showCore
@@ -291,6 +308,7 @@ function scout(b,p,x,y,z,ca,sa,stride,air){
  const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
  for(let i=0;i<pos.length;i+=3){
   let u=pos[i],v=pos[i+1],w=pos[i+2],s=u<0?-1:1,r=Math.abs(u)
+  if(v>1.987){const k=1+.095*smooth((v-1.987)/.092);u*=k;w*=k}
   const arm=smooth((r-.227)/.145)*smooth((v-1.12)/.12)
   if(arm){
    const bend=smooth((1.64-v)/.335),upper=arm*smooth((1.88-v)/.36)
@@ -307,7 +325,35 @@ function scout(b,p,x,y,z,ca,sa,stride,air){
  }
  for(let j=0;j<index.length;j+=3){
   let a=index[j]*3,d=index[j+1]*3,e=index[j+2]*3
-  const red=(rgb[a]+rgb[d]+rgb[e])/765,green=(rgb[a+1]+rgb[d+1]+rgb[e+1])/765,blue=(rgb[a+2]+rgb[d+2]+rgb[e+2])/765
+  let red=(rgb[a]+rgb[d]+rgb[e])/765,green=(rgb[a+1]+rgb[d+1]+rgb[e+1])/765,blue=(rgb[a+2]+rgb[d+2]+rgb[e+2])/765
+  const h=pos[a+1],r=Math.abs(pos[a]),cloth=h<1.98&&blue>red*1.12
+  if(cloth&&p.skin>=3){
+   const light=clamp(.36+Math.min(green,.55)*1.08,.4,.98),s=outfit(p.skin)
+   const pigment=h<1.12?(p.skin===7?[.73,.7,.93]:[.107,.09,.21]):s.body
+
+   const tone=pigment
+   red=tone[0]*light;green=tone[1]*light;blue=tone[2]*light
+  }
+  if(p.skin>=3&&h<.28){
+   const edge=h<.05||Math.abs(h-.213)<.013
+   const tone=edge?outfit(p.skin).accent:p.skin===7?[.83,.83,.94]:[.09,.12,.21]
+   const k=edge?1:.68+red
+   red=tone[0]*k;green=tone[1]*k;blue=tone[2]*k
+  }
+  if(p.skin>=3&&p.skin<=6&&r>.49&&h>1.344&&h<1.512){
+   const k=.67+Math.min(.32,green)
+   red=.93*k;green=.58*k;blue=.42*k
+  }
+  if(h<1.52&&h>1.13&&r>.5&&red>blue*1.27){red=.08;green=.07;blue=.15}
+  if(close&&maps){
+   const ia=a/3*2,ib=d/3*2,ic=e/3*2,U=maps.uv
+   const skin=U[ia]&&U[ib]&&U[ic]&&red>.31
+   if(skin||cloth&&h>.27){
+    b.a.tex??=new Map()
+    b.a.tex.set(b.a.length,skin?[1,U[ia],U[ia+1],U[ib],U[ib+1],U[ic],U[ic+1]]:
+     [2,300+pos[a]*344,pos[a+1]*221,300+pos[d]*344,pos[d+1]*221,300+pos[e]*344,pos[e+1]*221])
+   }
+  }
   for(let h=j;h<j+3;h++){
    const i=index[h]*3
    b.a.push(temp[i],temp[i+1],temp[i+2],red,green,blue)
@@ -338,8 +384,97 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   }
  }
  if(!close)b.disc(x,ground(x,z)+.06,z,.56,.43,[.03,.14,.2],9)
- if(pilot&&me&&p.skin===0){
+ if(pilot&&me&&!suit.period&&(level===0||level>=3)){
   scout(b,p,x,y,z,ca,sa,swing,air)
+  if(level>=3){
+   const royal=level===7,sea=level===5,runner=level===4
+   const rim=royal?gold:sea?pearl:accent
+   const shell=royal?[.91,.89,1]:sea?[.14,.32,.48]:level===6?[.23,.15,.43]:body
+   const gem=royal||level===6?[.83,.28,1]:cyan
+   const panel=(A,B,C,D,c)=>{
+    facet(A,B,C,c);facet(A,C,D,c.map(x=>x*.72))
+    line(A,B,.011,rim);line(B,C,.008,rim)
+   }
+   const jewel=(x,y,z,h,w)=>{
+    const cap=[x,y+h,z],base=[x,y-h,z],mid=[x,y,z+w]
+    for(const s of [-1,1]){
+     const side=[x+s*w,y,z]
+     facet(cap,side,mid,s>0?gem:pearl);facet(base,side,mid,s>0?violet:gem)
+     line(cap,side,.007,pearl);line(side,base,.006,rim)
+    }
+   }
+   // Swept fringe, dark roots and a narrow highlight along the raised edge.
+   for(let j=-3;j<=3;j++){
+    const root=[.043+j*.012,2.245,.051],bend=[j*.038,2.285-.016*Math.abs(j),.114]
+    const tip=[j*.05-.048,2.154+.025*cos(j*2),.139-.006*Math.abs(j)]
+    const edge=[bend[0]+.053,bend[1]-.01,bend[2]-.008]
+    facet(root,bend,edge,[.1,.073,.142]);facet(edge,bend,tip,[.07,.049,.109])
+    line(bend,tip,.003,level===6||runner?[.32,.14,.47]:[.18,.155,.26])
+   }
+   for(const s of [-1,1]){
+    for(let j=0;j<5;j++){
+     const root=[s*.052,2.245-j*.018,.041-j*.033]
+     const tip=[s*(.175+.015*sin(j*1.4)),2.145-j*.032,.067-j*.043]
+     const back=[s*.08,2.124-j*.031,.072-j*.039]
+     const ridge=[s*.141,2.197-j*.03,.068-j*.04]
+     facet(root,ridge,back,[.096,.072,.148]);facet(back,ridge,tip,[.04,.03,.11])
+     line(ridge,tip,.004,runner||level===6?[.35,.16,.58]:[.155,.14,.28])
+    }
+    const side=(x,y,z)=>[s*x,y,z]
+    if(level===3||sea){
+     const h=sea?2.112:2.226,z=sea?.162:.149
+     oval(s*.067,h,z,.088,.055,.033,metal)
+     oval(s*.067,h,z+.015,.079,.043,.029,cyan)
+     line(side(.123,h+.006,z),side(.144,h+.032,.005),.014,metal)
+    }
+    if(runner){
+     oval(s*.148,2.095,.004,.041,.074,.058,metal)
+     oval(s*.176,2.095,.004,.023,.056,.046,accent)
+     oval(s*.188,2.095,.004,.019,.041,.035,violet)
+    }
+    const throat=side(.07,1.765,.178),collar=side(.263,1.995,-.094)
+    panel(throat,side(.18,1.925,.095),collar,side(.34,1.728,-.1),shell)
+    if(level<5){
+     line(side(.26,1.795,.135),side(.205,1.57,.187),.038,midnight)
+     line(side(.26,1.756,.16),side(.228,1.683,.193),.026,rim)
+     line(side(.194,1.682,.2),side(.079,1.579,.216),.012,rim)
+     line(side(.079,1.579,.216),side(.053,1.443,.179),.009,rim)
+     line(side(.23,1.352,.14),side(.139,1.246,.178),.016,rim)
+     if(level===3)box(s*.33,.938,.103,.123,.169,.107,metal)
+    }else{
+     for(let i=0;i<2;i++){
+      const h=1.824-i*.082
+      panel(side(.14,h,.154),side(.37,h+.047,.091),side(.534,h-.106,.028),side(.325,h-.104,.154),i?shell:royal?pearl:sea?[.67,.81,.95]:[.35,.23,.57])
+     }
+     panel([0,1.73,.21],side(.268,1.807,.114),side(.291,1.533,.142),[0,1.392,.217],shell)
+     panel([0,1.27,.213],side(.274,1.311,.13),side(.435,.738,-.04),side(.093,.941,.179),shell)
+     panel(side(.24,1.24,-.157),side(.3,1.314,-.167),side(.55,.46,-.34),side(.054,.274,-.403),sea?[.04,.53,.67]:violet)
+     if(royal)for(let j=0;j<2;j++)jewel(s*(.317+j*.122),1.904-j*.075,-.07,.154-j*.04,.073)
+     if(close)panel(side(.345,1.354,.024),side(.49,1.423,.071),side(.454,1.144,.208),side(.337,1.103,.203),shell)
+    }
+   }
+   if(close)for(const s of [-1,1]){
+    const v=(x,y,z)=>[s*x,y,z]
+    if(!p.moving){
+     const knee=v(.23,.585,.142),shin=v(.257,.24,.134)
+     if(level>=5){
+      panel(v(.121,.61,.128),v(.218,.717,.168),v(.327,.578,.116),v(.253,.45,.159),shell)
+      panel(knee,v(.328,.53,.111),v(.33,.219,.071),shin,shell)
+     }
+     if(runner)line(v(.316,1.05,.065),v(.296,.591,.069),.014,accent)
+     line(shin,v(.266,.134,.185),.013,rim)
+    }
+    if(royal)line(v(.114,2.22,.089),[0,2.18,.155],.014,gold)
+    if(level===3)line(v(.23,1.189,.173),v(.075,1.058,.178),.019,pearl)
+   }
+   box(0,1.123,.025,.57,.065,.322,metal)
+   box(0,1.123,.195,.097,.067,.024,rim)
+   if(royal){jewel(0,2.254,.155,.082,.055);jewel(0,1.61,.237,.139,.115);jewel(0,1.21,.222,.082,.085)}
+   if(level===6||sea)for(let j=0;j<24;j++){
+    const q=i=>[.012*i*cos(i*.28),1.593+.009*i*sin(i*.28),.24]
+    line(q(j),q(j+1),.013+j*.00055,gem)
+   }
+  }
  }else{
  // Silhouette LOD for distant opponents, preserving markers and limb motion.
  if(!detail && p.skin<3){
@@ -666,7 +801,18 @@ export class SoftwareRenderer{
  const channel=n=>(((bg>>>n)&255)*(1-k)+((fg>>>n)&255)*k)|0
  return 0xff000000|channel(0)|(channel(8)<<8)|(channel(16)<<16)
  }
- function raster(a,b,d,color){
+ function raster(a,b,d,color,tex){
+ let du,dv,eu,ev,u0,v0
+ if(tex){
+  const det=(b[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(b[1]-a[1])
+  if(Math.abs(det)<.0001)return
+  du=((tex[3]-tex[1])*(d[1]-a[1])-(tex[5]-tex[1])*(b[1]-a[1]))/det
+  dv=((tex[4]-tex[2])*(d[1]-a[1])-(tex[6]-tex[2])*(b[1]-a[1]))/det
+  eu=((tex[5]-tex[1])*(b[0]-a[0])-(tex[3]-tex[1])*(d[0]-a[0]))/det
+  ev=((tex[6]-tex[2])*(b[0]-a[0])-(tex[4]-tex[2])*(d[0]-a[0]))/det
+  u0=tex[1]-du*a[0]-eu*a[1];v0=tex[2]-dv*a[0]-ev*a[1]
+ }
+
  if(a[1]>b[1])[a,b]=[b,a];if(b[1]>d[1])[b,d]=[d,b];if(a[1]>b[1])[a,b]=[b,a]
  let top=Math.max(0,Math.ceil(a[1])),bottom=Math.min(h,Math.ceil(d[1]))
  if(top>=bottom)return
@@ -677,7 +823,20 @@ export class SoftwareRenderer{
  let left=Math.max(0,Math.ceil(Math.min(x1,x2))),right=Math.min(w,Math.ceil(Math.max(x1,x2)))
  if(left>=right)continue
  let step=(z2-z1)/(x2-x1),z=z1+(left-x1)*step
- for(let j=y*w+left,end=y*w+right;j<end;j++,z+=step)if(z>depth[j]){depth[j]=z;pixels[j]=behind?blend(behind[j],color):color}
+ for(let j=y*w+left,end=y*w+right;j<end;j++,z+=step)if(z>depth[j]){depth[j]=z
+ if(tex){
+  const u=u0+du*(j-y*w)+eu*y,v=v0+dv*(j-y*w)+ev*y
+  const off=4*((u&511)+(v&511)*512)
+  let rr=color&255,gg=(color>>>8)&255,bb=(color>>>16)&255
+  if(tex[0]===1){
+   const t=maps.skin,k=.62+rr*.0015
+   rr=.27*rr+.73*t[off]*k;gg=.27*gg+.73*t[off+1]*k;bb=.27*bb+.73*t[off+2]*k
+  }else{
+   const k=.82+maps.weave[off]*.002
+   rr*=k;gg*=k;bb*=k
+  }
+  pixels[j]=0xff000000|(Math.min(255,rr)|0)|(Math.min(255,gg)<<8)|(Math.min(255,bb)<<16)
+ }else pixels[j]=behind?blend(behind[j],color):color}
  }}
  function collect(arr){
  for(let i=0;i<arr.length;i+=18){
@@ -688,7 +847,7 @@ export class SoftwareRenderer{
  if(Math.min(A[2],B[2],C[2])<.15){let out=[];for(let j=0;j<3;j++){let q=poly[j],r=poly[(j+1)%3],n=q[2]>=.15,m=r[2]>=.15;if(n)out.push(q);if(n!==m){let t=(.15-q[2])/(r[2]-q[2]);out.push([q[0]+(r[0]-q[0])*t,q[1]+(r[1]-q[1])*t,.15])}}poly=out}
  for(let q of poly){q[2]=1/q[2];q[0]=(q[0]*q[2]+1)*w/2-.5;q[1]=(1-q[1]*q[2])*h/2-.5}
  let k=255*(1-fog),color=0xff000000|(arr[i+3]*k+194*fog)|((arr[i+4]*k+115*fog)<<8)|((arr[i+5]*k+202*fog)<<16)
- for(let j=2;j<poly.length;j++)raster(poly[0],poly[j-1],poly[j],color)
+ for(let j=2;j<poly.length;j++)raster(poly[0],poly[j-1],poly[j],color,arr.tex?.get(i))
  }}
  if(g.catalog){
  const model=new Batch()

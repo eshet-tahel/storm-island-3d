@@ -7,3 +7,5 @@ The fitting room and local player use two indexed meshes (36,530 / 6,712 triangl
 - Core data and outputs under CC0 1.0. See https://static.makehumancommunity.org/about/license.html and https://static.makehumancommunity.org/mpfb/faq/can_i_sell_models.html. No add-on software included.
 
 Blender poses were checked separately. The web asset stores positions, baked vertex color and triangle indices in gzip form. The browser poses the limbs procedurally. No runtime GLB loader, PBR texture maps or imported animation clips are required.
+
+The five permanent paid suits now use the same indexed base and original geometry for their accessories. The high detail fitting room samples a masked face region of the CC0 young_lightskinned_male_diffuse map and a grayscale fabric map from male_casualsuit01. The low-detail gameplay mesh retains baked vertex shading. The home screen counts UTC calendar months from December 2026.

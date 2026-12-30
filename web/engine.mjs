@@ -42,7 +42,7 @@ skins.push(
 const themes=[
  ['חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
  ['מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
- ['מגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ ['כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
  ['אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
  ['ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
  ['שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]]
@@ -51,7 +51,7 @@ export function season(now=Date.now()){
  const date=new Date(now),year=date.getUTCFullYear(),month=date.getUTCMonth()
  const id=year*100+month+1,theme=month%themes.length
  const start=Date.UTC(year,month,1),end=Date.UTC(year,month+1,1)
- return {id,start,end,theme,name:themes[theme][0],ids:[id*10,id*10+1]}
+ return {id,start,end,theme,number:Math.max(1,(year-2026)*12+month-10),name:themes[theme][0],ids:[id*10,id*10+1]}
 }
 export function outfit(id){
  if(!Number.isSafeInteger(id)||id<0)return

@@ -60,7 +60,7 @@ let tab='regular',current
 function catalog(next,initial){
  portrait=false;$('zoomFace').hidden=next==='energy';$('zoomFace').textContent='תקריב פנים'
  tab=next;current=season();renderer.setSeason(current)
- $('themeName').textContent=current.name
+ $('themeName').textContent='עונה '+current.number+' – '+current.name
  const ids=tab==='energy'?cores.map((_,i)=>i):tab==='regular'?skins.map((_,i)=>i):tab==='seasonal'?current.ids:wallet.owned.filter(i=>outfit(i))
  view=ids.includes(initial)?initial:ids[0]
  const date=t=>new Date(t).toISOString().slice(0,10)
@@ -156,7 +156,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.06,(now-last)/
  }if(['win','lose'].includes(game.state))complete();if(now-lastHud>85){lastHud=now;updateHUD()}if(now-lastMap>220){lastMap=now;updateMap()}}
  if($('closet').open){
  const time=now*.001
- preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:manual?modelAngle:(modelAngle=(tab==="energy"?-.93:0)+.48*Math.sin(time*.77)),walk:0,catalog:true,skin:tab==="energy"?selected:view,core:tab==="energy"?view:wallet.core,showCore:tab==="energy"},camera:()=>portrait?{eye:[0,2.11,1.96],target:[0,2.015,0]}:({eye:[0,1.39,6.61],target:[0,1.19,0]})})
+ preview.draw({catalog:true,time,player:{x:0,y:0,z:0,angle:manual?modelAngle:(modelAngle=(tab==="energy"?-.93:0)+.48*Math.sin(time*.77)),walk:0,catalog:true,skin:tab==="energy"?selected:view,core:tab==="energy"?view:wallet.core,showCore:tab==="energy"},camera:()=>portrait?{eye:[0,2.11,1.82],target:[0,2.06,0]}:({eye:[0,1.39,6.61],target:[0,1.19,0]})})
  return
  }
  if(!game.paused||!started||finish)renderer.draw(game,!started)
