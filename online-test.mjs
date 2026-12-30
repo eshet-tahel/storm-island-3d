@@ -111,3 +111,13 @@ globalThis.fetch=async(path,options)=>{
 assert.equal((await call({...request,token:'ef'.repeat(24)})).wait,true)
 globalThis.fetch=original
 console.log('PASS lost create response, same room recovery, link join, HTTP errors and 4.1s delayed creation')
+
+for(const [left,right,expected] of [[3,2,18],[1,3,15],[3,3,22],[999,3,12]]){
+ round++
+ code=(await rpc(0,'create',0,[],{core:left})).code
+ await rpc(1,'join',0,[],{core:right})
+ now+=350
+ const state=await rpc(0,'sync',1,[{kind:'fire',damage:999,core:3}],{damage:999,core:3})
+ assert.equal(state.players[1].hp+state.players[1].shield,120-expected)
+ assert.equal(state.players[0].core,state.players[1].core)
+}

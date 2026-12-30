@@ -1,5 +1,5 @@
 import {Batch,perspective,lookAt,multiply,clamp} from './geometry.mjs';
-import {ground,makeWorld,outfit,season,radius,gear,random} from './engine.mjs';
+import {ground,makeWorld,outfit,season,coreFor,radius,gear,random} from './engine.mjs';
 const {sin,cos,PI,hypot}=Math;
 const rgb=(r,g,b)=>[r,g,b], mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const grass=[.055,.31,.32],sand=[.36,.41,.56],water=[.04,.76,.81],gold=[1,.76,.18],metal=[.08,.12,.25]
@@ -223,7 +223,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  wrap([[1.8,.299,.237,-.067],[1.82,.308,.24,-.067]],trim)
  for(const s of [-1,1]){
   const shoulder=[s*.331,1.579,0],elbow=[s*(close?.435:.456),1.293+air*.155,.012-s*stride*.37]
-  const hand=close?[s*.504,.994,.084-s*stride*.7]:[s*.24,1.382,.562]
+  const hand=close&&!p.showCore?[s*.504,.994,.084-s*stride*.7]:[s*.24,1.382,.562]
   link(shoulder,elbow,.127,.093,body)
   oval(...shoulder,.133,.128,.135,armor?trim:body)
   link(elbow,hand,.104,.065,armor?metal:level===3?skin:body)
@@ -337,7 +337,9 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   }else box(0,2.12,.29,.59,.1,.22,accent)
  }
  // sci-fi energy emitter, not a real-world weapon
- if(!p.catalog){box(.22,1.41,.70,.27,.27,.72,metal);box(.22,1.41,.91,.30,.17,.30,accent);box(.22,1.41,1.11,.14,.13,.15,[.3,.95,1]);}
+ if(!p.catalog||p.showCore){
+  if(p.core)for(let j=0;j<p.core&&j<3;j++)box(.22,1.41,.51+j*.13,.326,.33,.057,coreFor(p).color)
+  box(.22,1.41,.70,.27,.27,.72,metal);box(.22,1.41,.91,.30,.17,.30,accent);box(.22,1.41,1.11,.14,.13,.15,coreFor(p).color);}
  if(!me){let r=pt(0,2.59,0);b.tube([r[0],r[1]-.14,r[2]],[r[0],r[1]+.14,r[2]],.15,0,[1,.29,.29],6)}
 }
 function drawLoot(b,l,t){let y=ground(l.x,l.z)+.5+sin(t*2+l.x)*.13,a=t*.8,co=l.type==='shield'?[.22,.80,1]:l.type==='health'?[.2,.97,.53]:l.type==='wood'?[.82,.57,.26]:l.type==='chest'?gold:gear[l.type]?(l.type==='burst'?[.72,.35,1]:[.20,.83,1]):[.83,.92,1];if(l.type==='chest'||gear[l.type])b.tube([l.x,y,l.z],[l.x,y+3.4,l.z],.09,.015,co,5)

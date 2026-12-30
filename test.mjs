@@ -116,3 +116,22 @@ for(const h of homes){
  for(const item of layout.loot)assert.ok(Math.abs(h.x-item.x)>h.w/2+.5||Math.abs(h.z-item.z)>h.d/2+.5)
 }
 assert.deepEqual(layout.obstacles,new Game(987).world.obstacles)
+
+const {cores}=await import('./web/engine.mjs')
+for(const [core,{price,damage}] of cores.entries()){
+ const w={coins:price,owned:[0,1,2],selected:0,receipts:[]}
+ const paid=wardrobe(w,{core})
+ assert.equal(paid.coins,0);assert.equal(paid.core,core)
+ assert.equal(wardrobe(paid,{core}).coins,0)
+ if(price)assert.equal(wardrobe({...w,coins:price-1},{core}).core,undefined)
+ const arena=new Game(5);arena.drop();arena.world.obstacles=[]
+ const unit=arena.bots[0];arena.bots=[unit]
+ Object.assign(arena.player,{core,x:0,z:0,y:ground(0,0)})
+ Object.assign(unit,{x:0,z:14,y:ground(0,14),shield:25})
+ arena.yaw=0
+ for(let i=1;i<=Math.ceil(125/damage);i++){
+  arena.player.cool=0;arena.shot()
+  assert.equal(unit.shield+unit.hp,Math.max(0,125-damage*i))
+  assert.equal(unit.alive,125>damage*i)
+ }
+}

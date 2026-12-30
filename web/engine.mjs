@@ -22,7 +22,16 @@ export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=
  for(let p of points)loot.push({type:'chest',x:p.x,z:p.z+10})
  return {obstacles,loot,decoration}
 }
-export const gear={pulse:{name:'פולס',color:'#55dbff',damage:12,rate:.26,range:47,max:18},burst:{name:'נובה',color:'#c78aff',damage:12,rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',damage:12,rate:.12,range:42,max:28}};
+export const cores=[
+ {name:'ניצוץ',price:0,damage:12,color:[.28,.88,1]},
+ {name:'הילה',price:600,damage:15,color:[.18,1,.59]},
+ {name:'שביט',price:1500,damage:18,color:[1,.42,.95]},
+ {name:'סופרנובה',price:3000,damage:22,color:[1,.74,.16]}
+]
+export const coreIndex=n=>Number.isInteger(n)&&n>=0&&n<cores.length?n:0
+export const coreFor=p=>cores[coreIndex(p.core)]
+export function duelCore(a,b){return Math.min(coreIndex(a),coreIndex(b))}
+export const gear={pulse:{name:'פולס',color:'#55dbff',rate:.26,range:47,max:18},burst:{name:'נובה',color:'#c78aff',rate:.65,range:34,max:8},rapid:{name:'ברק',color:'#ffd15b',rate:.12,range:42,max:28}};
 export const skins=[{name:'נובה',body:[.09,.66,.9],accent:[.89,.94,1]},{name:'בלייז',body:[.86,.22,.12],accent:[1,.73,.16]},{name:'אוריון',body:[.47,.24,.84],accent:[.77,.99,.42]}];
 skins.push(
  {name:'חליפת סיור',price:2000,body:[.03,.58,.92],accent:[.36,.98,1]},
@@ -59,6 +68,14 @@ export function wardrobe(w,action,now=Date.now()){
   if(w.receipts.includes(action.reward))return w
   return {...w,coins:w.coins+100,receipts:[...w.receipts,action.reward]}
  }
+ if(action.core!==undefined){
+  const i=coreIndex(action.core)
+  if(i!==action.core)return w
+  const owned=w.cores||[0],cost=cores[i].price
+  if(owned.includes(i))return {...w,core:i}
+  if(cost>w.coins)return w
+  return {...w,core:i,coins:w.coins-cost,cores:[...owned,i]}
+ }
  const id=action.skin
  const item=outfit(id)
  if(!item)return w
@@ -72,7 +89,7 @@ export class Game{
  constructor(seed=1,skin=0,mode='normal'){this.rnd=random(seed);this.world=makeWorld();this.skin=skin;this.mode=mode;this.start()}
  start(){this.time=0;this.hitUntil=0;this.state='drop';this.message='כוון את המצנח ובחר מקום נחיתה';this.msgTime=6;this.storm=101;this.phase=0;this.stormX=0;this.stormZ=0;this.structures=[];this.loot=this.world.loot.map(o=>({...o}));this.effects=[];this.tags=0;this.feed=[];this.player={x:0,z:54,y:44,vy:0,hp:100,shield:50,wood:80,ammo:150,slot:'pulse',owned:['pulse'],mag:18,cool:0,reload:0,angle:PI,walk:0,alive:true,skin:this.skin,jump:false};this.bots=[];for(let i=0;i<19;i++){let a=this.rnd()*PI*2,r=23+this.rnd()*67,x=sin(a)*r,z=cos(a)*r;if(this.world.obstacles.some(o=>distance(o,{x,z})<5)){x+=7;z+=7}for(let tries=0;tries<60&&(this.solid(x,z,ground(x,z))||this.bots.some(b=>distance(b,{x,z})<9));tries++){
  a=this.rnd()*PI*2;r=20+this.rnd()*68;x=sin(a)*r;z=cos(a)*r}
- this.bots.push({id:i+1,x,z,y:ground(x,z),hp:100,shield:20,angle:a+PI,walk:0,alive:true,cool:1+this.rnd()*4,target:null,seed:this.rnd()*PI*2,skin:i%3});}this.yaw=PI;this.pitch=-.085;this.boom=7.4;this.viewY=null;this.lastDrop=0;this.warning=false;this.paused=false;}
+ this.bots.push({id:i+1,x,z,y:ground(x,z),hp:100,shield:20,angle:a+PI,walk:0,alive:true,cool:1+this.rnd()*4,target:null,seed:this.rnd()*PI*2,core:0,skin:i%3});}this.yaw=PI;this.pitch=-.085;this.boom=7.4;this.viewY=null;this.lastDrop=0;this.warning=false;this.paused=false;}
  get alive(){return 1+this.bots.filter(b=>b.alive).length}
  say(s,t=3){this.message=s;this.msgTime=t}
  event(s){this.feed.unshift({s,t:5});this.feed=this.feed.slice(0,4)}
@@ -110,7 +127,7 @@ export class Game{
  reload(){if(this.player.reload<=0&&this.player.ammo>0&&this.player.mag<gear[this.player.slot].max){this.player.reload=1.15;this.say('טוען אנרגיה...',1.25)}}
  shot(){let p=this.player;if(this.state!=='play'||p.cool>0||p.reload>0)return;if(p.mag<1){this.reload();return}let g=gear[p.slot];p.mag--;p.cool=g.rate;let {eye}=this.camera(),a=this.yaw,fx=sin(a),fz=cos(a),candidates=this.bots.filter(b=>b.alive).map(b=>{let d=distance(b,p),side=Math.abs((b.x-p.x)*fz-(b.z-p.z)*fx),front=(b.x-p.x)*fx+(b.z-p.z)*fz;side=Math.abs((b.x-eye[0])*fz-(b.z-eye[2])*fx)
  let dy=Math.abs(b.y+1.25-eye[1]-this.pitch*(front+this.boom))
- return{b,d,side:hypot(side,Math.max(0,dy-.95)),front}}).filter(q=>q.front>0&&q.d<g.range&&q.side<Math.max(1.7,q.d*.069)&&this.clear(p,q.b)).sort((a,b)=>a.side+a.d*.025-b.side-b.d*.025);let hit=candidates[0]?.b;let end=hit?{x:hit.x,y:hit.y+1.3,z:hit.z}:{x:eye[0]+fx*(g.range+this.boom),y:eye[1]+this.pitch*(g.range+this.boom),z:eye[2]+fz*(g.range+this.boom)};this.effects.push({from:{x:p.x+fx*.9,y:p.y+1.6,z:p.z+fz*.9},to:end,t:.18,color:[.28,.88,1]});if(hit){this.hurt(hit,g.damage,p);this.hitUntil=this.time+.65;this.remaining=Math.ceil((hit.hp+hit.shield)/g.damage)}}
+ return{b,d,side:hypot(side,Math.max(0,dy-.95)),front}}).filter(q=>q.front>0&&q.d<g.range&&q.side<Math.max(1.7,q.d*.069)&&this.clear(p,q.b)).sort((a,b)=>a.side+a.d*.025-b.side-b.d*.025);let hit=candidates[0]?.b;let end=hit?{x:hit.x,y:hit.y+1.3,z:hit.z}:{x:eye[0]+fx*(g.range+this.boom),y:eye[1]+this.pitch*(g.range+this.boom),z:eye[2]+fz*(g.range+this.boom)};this.effects.push({from:{x:p.x+fx*.9,y:p.y+1.6,z:p.z+fz*.9},to:end,t:.18,color:coreFor(p).color});if(hit){this.hurt(hit,coreFor(p).damage,p);this.hitUntil=this.time+.65;this.hitResult=hit.alive?"hit":"out"}}
  blueprint(type){
  const p=this.player,angle=Math.round(this.yaw/(PI/2))*PI/2,x=p.x+sin(this.yaw)*3.8,z=p.z+cos(this.yaw)*3.8
  const horizontal=Math.abs(sin(angle))>.5
@@ -203,7 +220,7 @@ export class Game{
  const chance=human?(this.mode==='easy'?.22:.43):.46
  const hit=this.rnd()<chance
  this.effects.push({from:{x:b.x,y:b.y+1.4,z:b.z},to:{x:enemy.x+(hit?0:3),y:enemy.y+1.2,z:enemy.z+(hit?0:3)},t:.18,color:[1,.48,.22]})
- if(hit)this.hurt(enemy,human?15:gear.pulse.damage,b)
+ if(hit)this.hurt(enemy,coreFor(b).damage,b)
  }
  update(dt,input={}){if(this.paused||['win','lose'].includes(this.state))return;dt=Math.min(.075,dt);let p=this.player;this.time+=dt;this.msgTime=Math.max(0,this.msgTime-dt);this.feed.forEach(f=>f.t-=dt);this.feed=this.feed.filter(f=>f.t>0);p.cool=Math.max(0,p.cool-dt);if(p.reload>0){p.reload-=dt;if(p.reload<=0){let n=Math.min(p.ammo,gear[p.slot].max-p.mag);p.ammo-=n;p.mag+=n;}}
  let ix=input.x||0,iz=input.z||0,mag=Math.min(1,hypot(ix,iz)),speed=(input.sprint?11:7.4)*(this.state==='drop'?1.35:1);let fx=sin(this.yaw),fz=cos(this.yaw);let dx=(fx*iz-fz*ix)*speed*dt,dz=(fz*iz+fx*ix)*speed*dt;if(mag>.01){this.walk(p,dx,dz);p.walk+=dt*(input.sprint?12:8)}p.moving=mag>.01;p.angle=this.yaw;
