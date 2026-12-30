@@ -98,3 +98,12 @@
 #shopRow{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
 #until{font-size:12px;color:#e0f6ff;white-space:pre-line;line-height:1.25}
 @media(max-height:450px){#shopOpen{padding:6px 10px;font-size:14px}#until{font-size:11px}}
+
+@media(orientation:portrait) and (max-width:700px){
+ #lobby{flex-direction:column;justify-content:flex-start;overflow-y:auto;touch-action:pan-y}
+ #lobby .hero{margin-top:2vh;flex-shrink:0}
+ #lobby .brief{position:static;flex-shrink:0;margin-top:12px}
+ #shopRow{gap:4px}
+ #shopOpen{font-size:14px;padding:8px}
+}
+@media(orientation:landscape) and (max-width:710px){#lobby .brief{display:none}}

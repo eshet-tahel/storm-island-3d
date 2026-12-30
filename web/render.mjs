@@ -161,8 +161,8 @@ function scenery(b,world,low=false,theme=season().theme){
   b.tube([x*1.35,-5,z*1.35],[x*1.35+7,H,z*1.35],24,3,[.26,.2,.48],7)
  }
 }
-function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa=sin(a);const suit=outfit(p.skin)||outfit(0);let {body,accent}=suit;if(p.flash>0)body=[1,.8,.8];const width=.86
- let pt=(xx,yy,zz)=>[x+width*xx*ca+zz*sa,y+yy,z-width*xx*sa+zz*ca];let box=(xx,yy,zz,w,h,d,col)=>b.box(...pt(xx,yy,zz),w*width,h,d,col,a);let oval=(xx,yy,zz,w,h,d,col)=>b.ellipsoid(...pt(xx,yy,zz),w*width,h,d,col,a,me?10:5,me?6:3);
+function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa=sin(a);const suit=outfit(p.skin)||outfit(0);let {body,accent}=suit;if(p.flash>0)body=[1,.8,.8];const width=.79
+ let pt=(xx,yy,zz)=>[x+width*xx*ca+zz*sa,y+(yy<1?yy*1.095:yy<1.8?1.095+(yy-1)*.944:1.85+(yy-1.8)*.92),z-width*xx*sa+zz*ca];let box=(xx,yy,zz,w,h,d,col)=>b.box(...pt(xx,yy,zz),w*width,h,d,col,a);let oval=(xx,yy,zz,w,h,d,col)=>b.ellipsoid(...pt(xx,yy,zz),w*width,h,d,col,a,p.catalog?14:me?8:5,p.catalog?8:me?5:3);
  const air=Math.min(1,Math.abs(p.vy||0)*.35),swing=air?.35:p.moving?sin(p.walk)*.48:0;
  y+=p.moving&&!air?.065*Math.abs(sin(p.walk)):.02*sin(t*3)
  const close=!!p.catalog,detail=close||me||near,level=suit.period?3:p.skin||0
@@ -198,12 +198,33 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   link([0,2.45,0],[0,2.73,0],.15,0,[1,.29,.29],6)
   return
  }
+ // Swept cloth sections. The radial ridges follow the bent limb, including its cuffs.
+ function sleeve(A,B,profile,color,fold){
+  const n=close?12:7
+  const axis=B.map((v,i)=>v-A[i]),length=hypot(...axis)
+  const [dx,dy,dz]=axis.map(v=>v/length),flat=hypot(dx,dy)||1
+  let last
+  for(const [along,radius,depth=1,tilt=0] of profile){
+   const ring=[]
+   for(let k=0;k<n;k++){
+    const a=k*2*PI/n,r=radius*(1+fold*sin(4*a+along*8))
+    const u=r*cos(a),v=r*sin(a)*depth,t=along+tilt*cos(a)
+    ring.push(pt(A[0]+t*axis[0]-dy*u/flat-dx*dz*v/flat,
+     A[1]+t*axis[1]+dx*u/flat-dy*dz*v/flat,A[2]+t*axis[2]+flat*v))
+   }
+   if(last)for(let k=0;k<n;k++){
+    const j=(k+1)%n
+    b.quad(last[k],last[j],ring[j],ring[k],color)
+   }
+   last=ring
+  }
+ }
  const stride=swing*.85
  for(const s of [-1,1]){
   const off=s*stride,lift=air*.26+Math.max(0,s*cos(p.walk))*(p.moving?.17:0)
-  const hip=[s*.151,1,0],knee=[s*.19,.565+lift*.43,.045+off*.6],foot=[s*.206,.153+lift,off]
-  link(hip,knee,.167,.123,cloth)
-  link(knee,foot,.133,.088,armor?body:cloth)
+  const hip=[s*.151,1,0],knee=[s*(close?.222:.19),.565+lift*.43,.045+off*.6],foot=[s*(close?.293:.239),.149+lift,off]
+  sleeve(hip,knee,[[0,.135],[.21,.147,1.06],[.68,.115],[.84,.126,1,.04],[.92,.104],[1.08,.1]],cloth,armor?.015:.068)
+  sleeve(knee,foot,[[-.08,.095],[.13,.1],[.31,.119,1.05],[.69,.079],[.79,.098,1,.055],[.88,.083],[1,.074]],armor?body:cloth,.048)
   const [u,v,w]=foot
   oval(u,v-.049,w+.05,.124,.099,.207,midnight)
   oval(u,v-.105,w+.055,.128,.041,.21,trim)
@@ -211,24 +232,49 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   if(detail){
    line([u-.08,v+.038,w+.093],[u+.08,v+.038,w+.093],.016,trim)
    line([hip[0]+s*.154,.97,0],[knee[0]+s*.121,knee[1],knee[2]],.015,trim)
-   if(armor)oval(knee[0],knee[1],knee[2]+.089,.114,.139,.066,trim)
+   if(armor){
+    const [kx,ky,kz]=knee
+    const point=[kx,ky-.122,kz+.122]
+    for(const dir of [-1,1]){
+     facet([kx+dir*.127,ky+.024,kz+.066],[kx,ky+.1,kz+.152],point,dir<0?body:trim)
+     line([kx+dir*.127,ky+.024,kz+.066],point,.009,trim)
+    }
+    line(point,[u,v+.086,w+.092],.014,trim)
+   }
    if(level===3)box(s*.311,.812,off*.14,.108,.17,.216,metal)
   }
  }
- wrap([[.89,.263,.152],[1.04,.283,.168],[1.22,.248,.148],[1.55,.352,.2],[1.66,.32,.167],[1.74,.117,.098]],body)
+ wrap([[.914,.25,.135],[1.03,.273,.152],[1.092,.285,.169],[1.14,.265,.146],[1.184,.273,.15],[1.25,.238,.139],[1.37,.262,.149],[1.54,.351,.191],[1.636,.351,.155],[1.718,.117,.098]],body)
+ if(armor)for(const s of [-1,1]){
+  const center=[0,1.42,.216]
+  facet([s*.319,1.607,.09],[s*.18,1.665,.155],center,trim)
+  facet([s*.319,1.607,.09],[s*.25,1.408,.103],center,body)
+  for(let j=0;j<3;j++)line([s*.221,1.386-j*.092,.115],[0,1.314-j*.092,.179],.012,trim)
+ }
  wrap([[.988,.29,.178],[1.063,.292,.18]],midnight)
  box(0,1.023,.184,.123,.068,.029,trim)
  link([0,1.68,0],[0,1.9,0],.113,.098,shade)
- wrap([[1.633,.198,.149],[1.74,.25,.206,-.048],[1.815,.3,.234,-.067]],armor?cloth:body)
- wrap([[1.8,.299,.237,-.067],[1.82,.308,.24,-.067]],trim)
+ for(const s of [-1,1]){
+  const fold=[s*.24,1.697,.109],peak=[s*.306,1.827,-.16]
+  facet([0,1.58,.187],fold,peak,armor?cloth:body)
+  facet([0,1.58,.187],[s*.143,1.75,.077],fold,midnight)
+  facet([0,1.63,-.199],[0,1.789,-.272],peak,body)
+  facet([0,1.63,-.199],fold,peak,armor?cloth:body)
+  line(peak,fold,.015,trim)
+  line(fold,[0,1.58,.19],.009,trim)
+ }
  for(const s of [-1,1]){
   const shoulder=[s*.331,1.579,0],elbow=[s*(close?.435:.456),1.293+air*.155,.012-s*stride*.37]
-  const hand=close&&!p.showCore?[s*.504,.994,.084-s*stride*.7]:[s*.24,1.382,.562]
-  link(shoulder,elbow,.127,.093,body)
+  const hand=close&&!p.showCore?[s*.537,.955,.084-s*stride*.7]:[s*.24,1.382,.562]
+  sleeve(shoulder,elbow,[[0,.124],[.38,.128],[.72,.093],[.87,.113,1,.05],[1.07,.089]],body,.052)
   oval(...shoulder,.133,.128,.135,armor?trim:body)
-  link(elbow,hand,.104,.065,armor?metal:level===3?skin:body)
+  sleeve(elbow,hand,[[-.075,.091],[.18,.094],[.37,.091],[.73,.059],[1,.055]],armor?metal:level===3?skin:body,.03)
   oval(...elbow,.108,.107,.105,body)
-  oval(...hand,.079,.106,.081,midnight)
+  oval(...hand,.075,.088,.066,midnight)
+  if(close&&!p.showCore){
+   oval(hand[0]-s*.059,hand[1]-.012,hand[2]+.035,.031,.058,.036,skin)
+   for(let j=-1;j<=1;j++)oval(hand[0]+j*.029,hand[1]-.072,hand[2],.022,.045,.034,skin)
+  }
   if(detail){
    const cuff=elbow.map((v,i)=>v*.27+hand[i]*.73)
    link(cuff,hand,.088,.078,metal)
@@ -246,6 +292,8 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
    facet([s*.27,1.05,.12],[s*.034,.993,.19],[s*.39,.562,.197],body)
    line([s*.034,.993,.193],[s*.39,.562,.2],.013,trim)
    facet([s*.235,1.57,-.124],[0,1.64,-.209],[s*.431,.43,-.307],cloth)
+   facet([0,1.64,-.209],[s*.431,.43,-.307],[s*.074,.68,-.366],mix(cloth,body,.36))
+   facet([s*.431,.43,-.307],[s*.074,.68,-.366],[s*.326,.318,-.331],cloth)
    line([s*.235,1.57,-.14],[s*.431,.43,-.307],.013,trim)
    if(level>=6)link([s*.366,1.68,-.054],[s*.551,1.89,-.12],.085,.003,violet,5)
    if(level===7)link([s*.322,1.705,-.115],[s*.404,1.998,-.215],.074,.004,violet,5)
@@ -271,7 +319,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
   link([s*.163,2.149,.018],[s*.176,1.981,.073],.076,.009,hair)
   if(detail){
    const blink=(t%3.85)<.125
-   line([s*.026,2.053,.188],[s*.125,2.076,.141],.012,hair)
+   line([s*.026,2.046,.188],[s*.125,2.065,.141],.009,hair)
    line([s*.037,2.008,.191],[s*.112,2.018,.155],.009,hair)
    if(!blink){
     oval(s*.073,1.993,.175,.043,.022,.012,[1,.94,.87])
@@ -286,7 +334,7 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  }
  for(let j=0;j<(detail?8:4);j++){
   const u=j/(detail?7:3)
-  link([.123-.26*u,2.223-.061*u,.057],[.22-.52*u,2.175-.144*u+.045*sin(j*4),.155],.094,.003,j%3?hair:shine,5)
+  link([.123-.26*u,2.223-.061*u,.057],[.22-.52*u,2.201-.155*u+.05*sin(j*4),.155],.094,.003,j%3?hair:shine,5)
  }
  if(detail)for(let j=-2;j<=2;j++)link([j*.067,2.16,-.156],[j*.093-.04,1.901+.048*cos(j*3),-.17],.075,.004,j%2?hair:shine,5)
  if(detail){
@@ -447,7 +495,7 @@ export class SoftwareRenderer{
  }
  draw(g,menu=false){let now=performance.now();if(now-this.last<(menu?65:28))return;this.last=now;const c=this.ctx,ww=this.canvas.clientWidth||innerWidth,hh=this.canvas.clientHeight||innerHeight,scale=Math.min(g.catalog?2.5:1,Math.sqrt(520000/(ww*hh)));let w=Math.max(1,ww*scale|0),h=Math.max(1,hh*scale|0);if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
  let p=g.player,a=g.yaw,fx=sin(a),fz=cos(a),eye,target;if(menu){let t=now*.00007;eye=[sin(t)*55,33,cos(t)*55];target=[0,2,-14]}else if(g.state==='drop'){eye=[p.x-fx*12,p.y+8,p.z-fz*12];target=[p.x+fx*11,p.y-12,p.z+fz*11]}else{({eye,target}=g.camera())}
- const mat=multiply(perspective((w/h<1?77:62)*PI/180,w/h,.09,350),lookAt(eye,target));if(!this.frame||this.frame.width!==w||this.frame.height!==h){
+ const mat=multiply(perspective((g.catalog?24:w/h<1?77:62)*PI/180,w/h,.09,350),lookAt(eye,target));if(!this.frame||this.frame.width!==w||this.frame.height!==h){
  this.frame=c.createImageData(w,h);this.pixels=new Uint32Array(this.frame.data.buffer);this.depth=new Float32Array(w*h)
  }
  let behind=null,pixels=this.pixels,depth=this.depth;depth.fill(0)
