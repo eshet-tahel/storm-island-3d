@@ -3,15 +3,15 @@ const codeRE=/^[A-HJ-NP-Z2-9]{8}$/
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}})
 const fail=(error,status=400)=>json({error},status)
 const world=makeWorld()
-function seat(id,skin,token,now){
+function seat(id,skin,token,now,requested){
  const z=id?12:-12
- return {token,seen:now,seq:0,p:{id,x:0,y:ground(0,z),z,angle:id?PI:0,skin:[0,1,2].includes(skin)?skin:id,
+ return {token,seen:now,seq:0,p:{id,core:coreIndex(requested),x:0,y:ground(0,z),z,angle:id?PI:0,skin:outfit(skin)?skin:id,
  hp:100,shield:20,alive:true,walk:0,wood:80,ammo:150,slot:'pulse',mag:18,owned:['pulse'],cool:0,reload:0,vy:0}}
 }
 function view(r,i,now){
  const me=r.seats[i]
  return json({code:r.code,id:i,seq:me.seq,wait:!r.start,time:r.time,storm:r.storm,phase:r.phase,
- winner:r.winner,players:r.seats.map(s=>s.p),builds:r.builds,taken:r.taken,shots:r.shots,
+ winner:r.winner,reward:r.winner===i?r.credit:undefined,players:r.seats.map(s=>s.p),builds:r.builds,taken:r.taken,shots:r.shots,
  note:me.note,otherAway:r.start&&now-r.seats[1-i].seen>3500})
 }
 function engine(r,i){
@@ -66,7 +66,6 @@ function play(r,i,b,now){
  for(const item of before)if(!g.loot.includes(item))r.taken.push(item.id)
  for(const cmd of (Array.isArray(b.actions)?b.actions:[]).slice(0,12)){
  if(!cmd||r.winner!=null)break
- if(cmd.kind==='select')g.select(cmd.slot)
  if(cmd.kind==='reload')g.reload()
  if(cmd.kind==='gather'&&(!s.gather||now-s.gather>=400)){g.gather();s.gather=now}
  if(cmd.kind==='build'&&['wall','ramp'].includes(cmd.type)&&[cmd.x,cmd.z,cmd.angle].every(Number.isFinite)){
@@ -80,8 +79,9 @@ function play(r,i,b,now){
  if(cmd.kind==='fire'&&Number.isFinite(g.yaw)){
  if(p.cool<.025)p.cool=0
  g.shot()
- for(const e of g.effects)r.shots.push({...e,id:++r.serial,by:i,time:r.time,remaining:g.remaining})
- g.effects=[];g.remaining=undefined;finishRoom(r)
+ if(g.hitResult==='out')r.credit=crypto.randomUUID()
+ for(const e of g.effects)r.shots.push({...e,id:++r.serial,by:i,time:r.time,result:g.hitResult})
+ g.effects=[];g.hitResult=undefined;finishRoom(r)
  }
  }
  s.note=g.message||''
@@ -96,7 +96,7 @@ async function room(req,db){
  // A random host session always maps to the same invitation on retries.
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(b.token)))
  const now=Date.now(),code=Array.from(bytes.slice(0,8),x=>alphabet[x%32]).join('')
- const r={code,seats:[seat(0,b.skin,b.token,now)],time:0,storm:101,phase:0,builds:[],shots:[],taken:[],serial:0}
+ const r={code,seats:[seat(0,b.skin,b.token,now,b.core)],time:0,storm:101,phase:0,builds:[],shots:[],taken:[],serial:0}
  await db.prepare('DELETE FROM duels WHERE expires < ?').bind(now).run()
  const insert=await db.prepare('INSERT OR IGNORE INTO duels VALUES (?,0,?,?)').bind(code,now+600000,JSON.stringify(r)).run()
  if(!insert.meta.changes){
@@ -117,7 +117,8 @@ async function room(req,db){
  if(i<0){
  if(b.action!=='join'||r.start)return fail('החדר מלא או נסגר',403)
  if(now-r.seats[0].seen>25000)return fail('המארח התנתק',410)
- i=1;r.seats.push(seat(i,b.skin,b.token,now));r.start=r.last=now
+ i=1;r.seats.push(seat(i,b.skin,b.token,now,b.core))
+ r.start=r.last=now
  }else{
  const s=r.seats[i]
  if(b.action==='join'||(b.action!=='leave'&&b.seq<=s.seq)||r.winner!=null)return view(r,i,now)

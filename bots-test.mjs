@@ -42,9 +42,28 @@ assert.ok(botHits>humanHits&&humanHits>0&&kos>10)
 for(const mode of ['normal','easy'])for(const human of [true,false]){
  const g=duel(mode),[a,b]=g.bots,target=human?g.player:b
  place(target,-30,10);g.time=4;g.rnd=()=>0
- for(let i=1;i<=10;i++){
+ const pool=target.hp+target.shield
+ for(let i=1;i<=Math.ceil(pool/12);i++){
    a.cool=0;g.botStep(a,.01)
-   assert.equal(target.hp+target.shield,(10-i)*(human?15:12))
-   assert.equal(target.alive,i<10)
+   assert.equal(target.hp+target.shield,Math.max(0,pool-12*i))
+   assert.equal(target.alive,i*12<pool)
  }
 }
+
+for(const mode of ['normal','easy']){
+ const g=duel(mode),[a,b]=g.bots
+ const chest={x:-30,z:8,type:'chest'}
+ g.loot=[chest]
+ run(g,.5)
+ assert.equal(a.chest,chest);assert.ok(distance(a,chest)<8)
+ run(g,3)
+ assert.deepEqual([a.shield,a.wood,a.ammo],[45,110,205]);assert.equal(g.loot.length,0)
+ place(g.player,chest.x,chest.z);g.pickup();g.pickup(b,chest)
+ assert.deepEqual([g.player.shield,g.player.wood,g.player.ammo],[50,80,150])
+ assert.equal(b.shield,20)
+ const race=duel(mode),[one,two]=race.bots
+ place(two,-29,0);race.loot=[{x:-30,z:1,type:'chest'}]
+ run(race,.25)
+ assert.equal(one.shield+two.shield,65);assert.equal(race.loot.length,0)
+}
+console.log('PASS bot seeks chest, receives exact supplies, denies duplicate player and rival pickup')

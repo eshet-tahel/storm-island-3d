@@ -26,8 +26,11 @@ for(let i=1;i<=10;i++){
  assert.equal(r.players[1].hp+r.players[1].shield,120-12*i)
  assert.equal((await rpc(0,'sync',i+1,fire)).players[0].mag,17-i)
  assert.equal(r.winner,i===10?0:undefined)
+ assert.equal(!!r.reward,i===10)
+ if(i===10)assert.equal((await rpc(0,'sync',i+1,fire)).reward,r.reward)
 }
 assert.equal((await rpc(1,'sync',1)).winner,0)
+assert.equal((await rpc(1,'sync',1)).reward,undefined)
 await pair()
 await rpc(0,'sync',1,fire)
 now+=300
@@ -108,3 +111,17 @@ globalThis.fetch=async(path,options)=>{
 assert.equal((await call({...request,token:'ef'.repeat(24)})).wait,true)
 globalThis.fetch=original
 console.log('PASS lost create response, same room recovery, link join, HTTP errors and 4.1s delayed creation')
+
+for(const [left,right,expected] of [[3,2,22],[1,3,15],[3,3,22],[999,3,12]]){
+ round++
+ code=(await rpc(0,'create',0,[],{core:left})).code
+ await rpc(1,'join',0,[],{core:right})
+ now+=350
+ const state=await rpc(0,'sync',1,[{kind:'fire',damage:999,core:3}],{damage:999,core:3})
+ assert.equal(state.players[1].hp+state.players[1].shield,120-expected)
+ assert.equal(state.players[0].core,left===999?0:left)
+ assert.equal(state.players[1].core,right)
+ const next=await rpc(0,'sync',2,[{kind:'select',slot:'rapid',core:1}],{core:1})
+ assert.equal(next.players[0].slot,'pulse')
+ assert.equal(next.players[0].core,state.players[0].core)
+}

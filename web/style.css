@@ -70,3 +70,60 @@
 #netStatus{position:fixed;top:7px;left:50%;transform:translateX(-50%);padding:6px 10px;border-radius:15px;background:#071b32ed;color:#8bf4ff;font:bold 12px Arial;pointer-events:none;z-index:6}
 @media(max-width:550px){#netStatus{top:67px}#friends,.mode button{padding:7px;font-size:13px}}
 #hud #wall,#hud #ramp,#confirmBuild button{touch-action:none;user-select:none;-webkit-touch-callout:none}
+
+:is(#shopOpen,#guns),#equip{background:linear-gradient(115deg,#96fff8,#65c7ff);color:#121334;font-weight:900;border-radius:12px;padding:8px 16px;margin:4px 0}
+#closet{padding:0;border:1px solid #7feaff;border-radius:22px;background:#101332;color:white;width:min(720px,95vw);max-height:96dvh;overflow:auto;margin:auto}
+#closet::backdrop{background:#060821db}
+#closet[open]{display:grid;grid-template-columns:42% 58%;align-items:center}
+#closet section{padding:14px;text-align:center}
+#model{position:static;width:100%;height:min(410px,86dvh);display:block}
+#shopClose{position:absolute;top:6px;right:6px;background:#151431cf;border-radius:50%;color:white;width:42px;height:42px;font-size:26px}
+#purse{color:#ffda72}
+#outfit{margin:6px}
+#rack{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#rack button{font-size:12px;background:#222956;color:white;padding:6px 2px;border-radius:9px;border:1px solid #4c5e86;min-height:46px}
+#rack button[aria-pressed=true]{border-color:cyan;background:#41427f}
+#equip:disabled{background:#383e60;color:#ebefff}
+#shopNote,#closet small{font-size:12px;color:#dce2ff;margin:3px 0}
+@media(max-aspect-ratio:1/1){#closet[open]{grid-template-columns:1fr}#model{height:39dvh}}
+
+#shopTabs{display:flex;gap:5px;margin-bottom:6px}
+#shopTabs button{flex:1;border-radius:10px;padding:8px 2px;background:#252750;color:white}
+#shopTabs button[aria-pressed=true]{background:#7751bb}
+#dates{font-size:12px;margin:4px;color:#87ffff}
+#rack{max-height:115px;overflow-y:auto;touch-action:pan-y}
+#closet,#closet section{touch-action:pan-y}
+#equip:disabled{opacity:1}
+
+#shopRow{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap}
+#until{font-size:12px;color:#e0f6ff;white-space:pre-line;line-height:1.25}
+@media(max-height:450px){:is(#shopOpen,#guns){padding:6px 10px;font-size:14px}#until{font-size:11px}}
+
+@media(orientation:portrait) and (max-width:700px){
+ #lobby{flex-direction:column;justify-content:flex-start;overflow-y:auto;touch-action:pan-y}
+ #lobby .hero{margin-top:2vh;flex-shrink:0}
+ #lobby .brief{position:static;flex-shrink:0;margin-top:12px}
+ #shopRow{gap:4px}
+ :is(#shopOpen,#guns){font-size:14px;padding:8px}
+}
+@media(orientation:landscape) and (max-width:710px){#lobby .brief{display:none}}
+
+#zoomFace{position:absolute;right:56px;top:10px;z-index:2;padding:8px 12px;border-radius:20px;background:#0d162ddd;color:white;border:1px solid #91b6d7;font-size:13px}
+
+#guns{background:#ffce68}#loadout{font-size:clamp(11px,2vw,16px);background:#101730dd;border-radius:10px;padding:5px;color:#fff}
+
+#themeName{display:inline-block;direction:rtl;letter-spacing:0;color:#fff6b3;background:#17163ada;padding:4px 10px;border-radius:8px;font-size:clamp(14px,2vw,19px)}
+
+@media(orientation:landscape) and (max-height:420px){
+ #lobby{padding:5px 3vw;overflow-y:auto;touch-action:pan-y;align-items:flex-start}
+ #lobby .hero{margin:0 0 0 auto}
+ #lobby .hero h1,#lobby .logo small{display:none}
+ #lobby .hero .logo{font-size:37px;margin:6px 0}
+ #lobby .hero p{line-height:1.18}
+ #lobby .sub,#best{font-size:11px}
+}
+#zoomFace{top:auto;bottom:6px;right:7px;padding:7px 9px;font-size:12px}
+@media(max-aspect-ratio:1/1){#zoomFace{top:8px;bottom:auto;right:auto;left:7px}}
+
+#until{font-variant-numeric:tabular-nums;direction:rtl;color:white;background:#111934b8;padding:3px 5px;border-radius:7px}
+@media(max-width:480px){.eyebrow>span:first-child{display:none}.eyebrow{font-size:0}#themeName{font-size:15px}}
