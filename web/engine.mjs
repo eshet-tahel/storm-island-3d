@@ -39,14 +39,85 @@ skins.push(
  {name:'אביר סערה',price:7500,body:[.26,.16,.53],accent:[.81,.5,1]},
  {name:'שומר קריסטל',price:12000,body:[.96,.94,1],accent:[1,.74,.25]}
 )
-const themes=[
- ['חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
- ['מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
- ['כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
- ['אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
- ['ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
- ['שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]]
+// Append only. Never edit a released month or reuse a mesh key for a redesign.
+export function makeArchive(entries){
+ const calendar=Object.create(null),items=Object.create(null)
+ for(const [period,theme,model,name,first,second,base,trim] of entries){
+  if(calendar[period])throw Error('Duplicate season '+period)
+  const ids=Object.freeze([period*10,period*10+1])
+  calendar[period]=Object.freeze({theme,name,ids})
+  for(const variant of [0,1]){
+   const id=ids[variant]
+   items[id]=Object.freeze({id,period,theme,variant,model,name:variant?second:first,
+    body:Object.freeze([...(variant?trim:base)]),accent:Object.freeze([...(variant?base:trim)]),price:14500})
+  }
+ }
+ return Object.freeze({calendar:Object.freeze(calendar),items:Object.freeze(items)})
+}
+const releases=[
+ [202601,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202602,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202603,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202604,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202605,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202606,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202607,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202608,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202609,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202610,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202611,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202612,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202701,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202702,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202703,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202704,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202705,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202706,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202707,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202708,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202709,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202710,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202711,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202712,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202801,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202802,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202803,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202804,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202805,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202806,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202807,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202808,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202809,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202810,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202811,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202812,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202901,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202902,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202903,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202904,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202905,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202906,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
+ [202907,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]],
+ [202908,1,'orbit-v1','מסלול חלל','טייס שביט','שומר מסלול',[.22,.14,.54],[1,.54,.24]],
+ [202909,2,'pitch-v1','כדורגל במגרש האור','חלוץ לייזר','שוער ברק',[.03,.39,.25],[.83,1,.22]],
+ [202910,3,'surf-v1','אוקיינוס','גולש גלים','סנפיר כחול',[.04,.35,.64],[.13,1,.82]],
+ [202911,4,'canopy-v1','ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
+ [202912,5,'solar-v1','שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]],
 ]
+const archive=makeArchive(releases)
+// Beyond the authored calendar, repeat the locked launch designs with fresh IDs.
+// New releases must be appended before their sales window, never backdated.
+const repeats=new Map()
+function archiveFor(period){
+ if(archive.calendar[period])return archive
+ if(!repeats.has(period)){
+  const month=period%100
+  const source=archive.calendar[202700+month]
+  const original=archive.items[source.ids[0]],second=archive.items[source.ids[1]]
+  repeats.set(period,makeArchive([[period,source.theme,original.model,source.name,original.name,second.name,original.body,original.accent]]))
+ }
+ return repeats.get(period)
+}
 const israelClock=new Intl.DateTimeFormat('en-GB',{
  timeZone:'Asia/Jerusalem',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hourCycle:'h23'
 })
@@ -63,18 +134,16 @@ function monthStart(year,month){
 export function season(now=Date.now()){
  const local=localParts(now),preview=local.year<2027
  const year=preview?2027:local.year,month=preview?0:local.month-1
- const id=year*100+month+1,theme=month%themes.length
+ const id=year*100+month+1,{theme,name,ids}=archiveFor(id).calendar[id]
  const start=monthStart(year,month),end=monthStart(year,month+1)
- return {id,start,end,preview,theme,number:(year-2027)*12+month+1,name:themes[theme][0],ids:[id*10,id*10+1]}
+ return {id,start,end,preview,theme,number:(year-2027)*12+month+1,name,ids}
 }
 export function outfit(id){
  if(!Number.isSafeInteger(id)||id<0)return
  if(id<skins.length)return skins[id]
  const period=Math.floor(id/10),month=period%100,variant=id%10
  if(month<1||month>12||variant>1||period<202601||period>999912)return
- const theme=(month-1)%themes.length
- const [,a,b,base,trim]=themes[theme]
- return {name:variant?b:a,body:variant?trim:base,accent:variant?base:trim,theme,variant,period,price:14500}
+ return archiveFor(period).items[id]
 }
 export function wardrobe(w,action,now=Date.now()){
  if(action.reward){

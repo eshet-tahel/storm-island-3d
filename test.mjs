@@ -148,3 +148,22 @@ assert.equal(wardrobe(funded,offer,launch).coins,0)
 assert.equal(wardrobe(funded,offer,feb),funded)
 assert.equal(season(Date.parse('2027-03-31T21:00Z')).number,4)
 assert.equal(season(Date.parse('2027-03-31T20:59:59Z')).number,3)
+
+const {makeArchive}=await import('./web/engine.mjs')
+const januarySnapshot={id:2027010,period:202701,theme:0,variant:0,model:'frost-v1',name:'פתית כפור',
+ body:[.19,.51,.85],accent:[.73,1,1],price:14500}
+assert.deepEqual(outfit(2027010),januarySnapshot)
+assert.throws(()=>{outfit(2027010).body[0]=0},TypeError)
+const original=[202701,0,'frost-v1','חורף קריסטלי','פתית כפור','כתר קרח',[.19,.51,.85],[.73,1,1]]
+const july=[202707,1,'orbit-v1','יולי','אור חדש','שביל חדש',[1,0,0],[0,1,0]]
+const expanded=makeArchive([original,july])
+assert.deepEqual(expanded.items[2027010],januarySnapshot)
+assert.notEqual(expanded.items[2027070].model,expanded.items[2027010].model)
+assert.throws(()=>makeArchive([original,original]),/Duplicate season/)
+assert.notEqual(outfit(2027010).body,outfit(2027070).body)
+const bank={...purse,coins:29000},boughtJan=wardrobe(bank,{skin:2027010},launch)
+assert.equal(boughtJan.coins,14500)
+assert.equal(wardrobe(boughtJan,{skin:2027011},feb),boughtJan)
+const worn=wardrobe({...boughtJan,selected:0},{skin:2027010},feb)
+assert.equal(worn.coins,14500);assert.deepEqual(outfit(worn.selected),januarySnapshot)
+console.log('PASS archived cosmetics, duplicate rejection and expired purchase with sufficient funds')

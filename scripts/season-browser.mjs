@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url'
 export async function checkSeason(browser,url){
 const p=await browser.newPage({viewport:{width:780,height:360},hasTouch:true,isMobile:true,timezoneId:'America/New_York'})
 const errors=[];p.on('pageerror',e=>errors.push(e.message))
-await p.addInitScript(()=>{let time=Date.parse('2026-12-31T06:00Z');Date.now=()=>time;window.set=t=>time=Date.parse(t);localStorage.setItem('storm.wardrobe.1',JSON.stringify({coins:14500,owned:[0,1,2],selected:0,receipts:[]}))})
+await p.addInitScript(()=>{let time=Date.parse('2026-12-31T06:00Z');Date.now=()=>time;window.set=t=>time=Date.parse(t);localStorage.setItem('storm.wardrobe.1',JSON.stringify({coins:29000,owned:[0,1,2],selected:0,receipts:[]}))})
 await p.goto(url)
 p.setDefaultTimeout(15000)
 const jump=async(t,part)=>{await p.evaluate(t=>window.set(t),t);await p.waitForFunction(s=>document.getElementById('until').textContent.includes(s),part);console.log(t,await p.textContent('#themeName'),await p.textContent('#until'))}
@@ -18,10 +18,24 @@ await p.tap('#shopOpen');await p.tap('#seasonal');assert(await p.isDisabled('#eq
 await jump('2026-12-31T21:59:59Z','00:00:01')
 await jump('2026-12-31T22:00:00Z','00:00:00')
 assert(!await p.isDisabled('#equip'));assert(!(await p.textContent('#themeName')).includes('מקדימה'))
+const equip=async id=>{
+ await p.tap('[data-item="'+id+'"]')
+ await p.tap('#equip')
+ await p.waitForFunction(n=>JSON.parse(localStorage.getItem('storm.wardrobe.1')).selected===n,id)
+}
+await equip(2027010)
+const label=await p.textContent('#outfit')
+await p.tap('#regular');await equip(0);await p.tap('#seasonal')
 await jump('2027-01-31T21:59:58Z','00:00:02')
 await jump('2027-01-31T21:59:59Z','00:00:01')
 await jump('2027-01-31T22:00:00Z','00:00:00')
 assert(await p.locator('[data-item="2027020"]').count());assert(!(await p.locator('[data-item="2027010"]').count()))
+await p.tap('#collection');await equip(2027010)
+assert.equal(await p.textContent('#outfit'),label)
+assert.equal(await p.locator('[data-item="2027011"]').count(),0)
+const wallet=await p.evaluate(()=>JSON.parse(localStorage.getItem('storm.wardrobe.1')))
+assert.equal(wallet.coins,14500);assert.equal(wallet.owned.filter(x=>x===2027010).length,1)
+console.log('PASS January purchase and February re-equip in the same page',label,wallet.coins)
 assert.equal(await biome(),1);await p.tap('#shopClose');await p.screenshot({path:'feb-next.png'})
 await jump('2027-06-01T00:00:00Z','21:00:00')
 assert.equal(await biome(),5);await p.waitForTimeout(650);await p.screenshot({path:'sun-map.png'})

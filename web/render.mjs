@@ -657,22 +657,22 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  if(level===4)for(let s of [-1,1])oval(s*.205,1.998,0,.051,.09,.077,violet)
  if(level===7)for(let j=-2;j<=2;j++)link([j*.066,2.165,.166],[j*.092,2.468-.075*Math.abs(j),.146],.043,.002,j===0?violet:gold,5)
  if(suit.period){
-  const {theme,variant}=suit
+  const {model,variant}=suit
   const spike=(x,y,z,X,Y,Z,r)=>b.tube(pt(x,y,z),pt(X,Y,Z),r,.004,accent,5)
   for(let s of [-1,1]){
-   if(theme===0)for(let j=0;j<2+variant;j++)spike(s*.44,1.74,-.13*j,s*(.57+j*.09),2+j*.12,-.13*j,.1)
-   if(theme===1){
+   if(model==='frost-v1')for(let j=0;j<2+variant;j++)spike(s*.44,1.74,-.13*j,s*(.57+j*.09),2+j*.12,-.13*j,.1)
+   if(model==='orbit-v1'){
     b.tube(pt(s*.36,1.1,-.42),pt(s*.36,1.78,-.42),.14,.14,accent,7)
     spike(s*.36,1.1,-.42,s*.36,.83,-.42,.08)
    }
-   if(theme===2){
+   if(model==='pitch-v1'){
     box(s*.26,1.53,.245,.08,.36,.04,accent)
     box(s*.49,1.67,0,.38,.26,.44,body)
     box(s*.48,1.74,-.23,.28,.055,.04,accent)
    }
-   if(theme===3)b.tri(pt(s*.18,1.76,-.31),pt(s*.86,2.1,-.6),pt(s*.38,1.12,-.36),accent,1)
-   if(theme===4)for(let j=0;j<3;j++)b.tri(pt(s*.2,1.78,0),pt(s*.72,1.36,-.18*j),pt(s*.84,1.78+j*.1,-.18*j),j%2?body:accent,1)
-   if(theme===5)for(let j=0;j<4;j++)spike(0,1.64,-.46,s*.92*cos(j*.45),1.64+.86*sin(j*.45),-.53,.12)
+   if(model==='surf-v1')b.tri(pt(s*.18,1.76,-.31),pt(s*.86,2.1,-.6),pt(s*.38,1.12,-.36),accent,1)
+   if(model==='canopy-v1')for(let j=0;j<3;j++)b.tri(pt(s*.2,1.78,0),pt(s*.72,1.36,-.18*j),pt(s*.84,1.78+j*.1,-.18*j),j%2?body:accent,1)
+   if(model==='solar-v1')for(let j=0;j<4;j++)spike(0,1.64,-.46,s*.92*cos(j*.45),1.64+.86*sin(j*.45),-.53,.12)
   }
   if(variant){
    for(let j=0;j<5;j++)spike((j-2)*.11,2.22,0,(j-2)*.16,2.54-.07*Math.abs(j-2),0,.09)
