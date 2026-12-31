@@ -124,3 +124,6 @@
 }
 #zoomFace{top:auto;bottom:6px;right:7px;padding:7px 9px;font-size:12px}
 @media(max-aspect-ratio:1/1){#zoomFace{top:8px;bottom:auto;right:auto;left:7px}}
+
+#until{font-variant-numeric:tabular-nums;direction:rtl;color:white;background:#111934b8;padding:3px 5px;border-radius:7px}
+@media(max-width:480px){.eyebrow>span:first-child{display:none}.eyebrow{font-size:0}#themeName{font-size:15px}}

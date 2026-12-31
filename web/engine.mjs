@@ -47,11 +47,25 @@ const themes=[
  ['ג׳ונגל','עלה פרא','פריחת יער',[.14,.44,.18],[1,.35,.55]],
  ['שמש','קרן שחר','שמש בוערת',[.81,.23,.08],[1,.83,.18]]
 ]
+const israelClock=new Intl.DateTimeFormat('en-GB',{
+ timeZone:'Asia/Jerusalem',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hourCycle:'h23'
+})
+function localParts(t){
+ const parts={}
+ for(const {type,value} of israelClock.formatToParts(t))if(type!=='literal')parts[type]=Number(value)
+ return parts
+}
+function monthStart(year,month){
+ // At UTC midnight Jerusalem is already on the first day, two or three hours ahead.
+ const utc=Date.UTC(year,month,1)
+ return utc-localParts(utc).hour*3600000
+}
 export function season(now=Date.now()){
- const date=new Date(now),year=date.getUTCFullYear(),month=date.getUTCMonth()
+ const local=localParts(now),preview=local.year<2027
+ const year=preview?2027:local.year,month=preview?0:local.month-1
  const id=year*100+month+1,theme=month%themes.length
- const start=Date.UTC(year,month,1),end=Date.UTC(year,month+1,1)
- return {id,start,end,theme,number:Math.max(1,(year-2026)*12+month-10),name:themes[theme][0],ids:[id*10,id*10+1]}
+ const start=monthStart(year,month),end=monthStart(year,month+1)
+ return {id,start,end,preview,theme,number:(year-2027)*12+month+1,name:themes[theme][0],ids:[id*10,id*10+1]}
 }
 export function outfit(id){
  if(!Number.isSafeInteger(id)||id<0)return
@@ -79,7 +93,7 @@ export function wardrobe(w,action,now=Date.now()){
  const item=outfit(id)
  if(!item)return w
  if(w.owned.includes(id))return {...w,selected:id}
- if(item.period&&item.period!==season(now).id)return w
+ if(item.period){const s=season(now);if(s.preview||item.period!==s.id)return w}
  const cost=item.price
  if(!cost||cost>w.coins)return w
  return {...w,selected:id,owned:[...w.owned,id],coins:w.coins-cost}
@@ -88,7 +102,7 @@ export class Game{
  constructor(seed=1,skin=0,mode='normal'){this.rnd=random(seed);this.world=makeWorld();this.skin=skin;this.mode=mode;this.start()}
  start(){this.time=0;this.hitUntil=0;this.state='drop';this.message='כוון את המצנח ובחר מקום נחיתה';this.msgTime=6;this.storm=101;this.phase=0;this.stormX=0;this.stormZ=0;this.structures=[];this.loot=this.world.loot.map(o=>({...o}));this.effects=[];this.tags=0;this.feed=[];this.player={x:0,z:54,y:44,vy:0,hp:100,shield:50,wood:80,ammo:150,slot:'pulse',owned:['pulse'],mag:18,cool:0,reload:0,angle:PI,walk:0,alive:true,skin:this.skin,jump:false};this.bots=[];for(let i=0;i<19;i++){let a=this.rnd()*PI*2,r=23+this.rnd()*67,x=sin(a)*r,z=cos(a)*r;if(this.world.obstacles.some(o=>distance(o,{x,z})<5)){x+=7;z+=7}for(let tries=0;tries<60&&(this.solid(x,z,ground(x,z))||this.bots.some(b=>distance(b,{x,z})<9));tries++){
  a=this.rnd()*PI*2;r=20+this.rnd()*68;x=sin(a)*r;z=cos(a)*r}
- this.bots.push({id:i+1,x,z,y:ground(x,z),hp:100,shield:20,angle:a+PI,walk:0,alive:true,cool:1+this.rnd()*4,target:null,seed:this.rnd()*PI*2,core:0,skin:i%3});}this.yaw=PI;this.pitch=-.085;this.boom=7.4;this.viewY=null;this.lastDrop=0;this.warning=false;this.paused=false;}
+ this.bots.push({id:i+1,x,z,y:ground(x,z),hp:100,shield:20,ammo:150,wood:80,angle:a+PI,walk:0,alive:true,cool:1+this.rnd()*4,target:null,seed:this.rnd()*PI*2,core:0,skin:i%3});}this.yaw=PI;this.pitch=-.085;this.boom=7.4;this.viewY=null;this.lastDrop=0;this.warning=false;this.paused=false;}
  get alive(){return 1+this.bots.filter(b=>b.alive).length}
  say(s,t=3){this.message=s;this.msgTime=t}
  event(s){this.feed.unshift({s,t:5});this.feed=this.feed.slice(0,4)}
@@ -151,7 +165,10 @@ export class Game{
  if(reason){this.say(reason,1.4);return false}
   this.structures.push(plan);p.wood-=15;this.say(type==='ramp'?'מדרון נבנה':'קיר נבנה',1);return true}
  gather(){let p=this.player;if(this.state!=='play')return;let near=this.world.obstacles.find(o=>['tree','rock'].includes(o.type)&&distance(o,p)<4.7);if(near){p.wood=Math.min(300,p.wood+25);this.say('+25 חומרי בנייה',1.2);p.cool=.4}else this.say('התקרב לעץ או לסלע',1.4)}
- pickup(){let p=this.player;for(let i=this.loot.length-1;i>=0;i--){let l=this.loot[i];if(distance(l,p)>2.25||p.y>ground(l.x,l.z)+2.6)continue;let type=l.type;if(type==='chest'){p.wood+=30;p.ammo+=55;p.shield=Math.min(100,p.shield+25);this.say('תיבת אוצר: אנרגיה + מגן + ציוד');}else if(gear[type]){p.ammo+=25;this.say('+25 אנרגיה')}else if(type==='shield'){p.shield=Math.min(100,p.shield+35);this.say('+35 מגן')}else if(type==='health'){p.hp=Math.min(100,p.hp+35);this.say('+35 חיים')}else if(type==='wood'){p.wood+=40;this.say('+40 בנייה')}else {p.ammo+=45;this.say('+45 אנרגיה')}this.loot.splice(i,1)}}
+ pickup(p=this.player,only=null){
+ if(!p.alive)return
+ const notify=msg=>{if(p===this.player)this.say(msg)}
+ for(let i=this.loot.length-1;i>=0;i--){let l=this.loot[i];if(only&&l!==only)continue;if(distance(l,p)>2.25||p.y>ground(l.x,l.z)+2.6)continue;let type=l.type;if(type==='chest'){p.wood+=30;p.ammo+=55;p.shield=Math.min(100,p.shield+25);notify('תיבת אוצר: אנרגיה + מגן + ציוד');}else if(gear[type]){p.ammo+=25;notify('+25 אנרגיה')}else if(type==='shield'){p.shield=Math.min(100,p.shield+35);notify('+35 מגן')}else if(type==='health'){p.hp=Math.min(100,p.hp+35);notify('+35 חיים')}else if(type==='wood'){p.wood+=40;notify('+40 בנייה')}else {p.ammo+=45;notify('+45 אנרגיה')}this.loot.splice(i,1)}}
  scan(b){
  const near=[this.player,...this.bots].filter(t=>t!==b&&t.alive)
  .map(t=>({t,d:distance(b,t)})).sort((a,c)=>a.d-c.d)
@@ -174,6 +191,17 @@ export class Game{
  const offset=Math.min(9,distance(b,t)*.22)
  b.hunt={x:t.x+cos(a)*offset,z:t.z+sin(a)*offset,until:this.time+3.5}
  }}
+ b.chest=null
+ if(!seen&&!(b.memory?.until>this.time)&&b.shield<100){
+  let best=11
+  for(const box of this.loot){
+   if(box.type!=='chest'||hypot(box.x,box.z)>this.storm-2)continue
+   const d=distance(b,box)
+   if(d<best&&this.clear(b,{...box,y:ground(box.x,box.z)})){
+    b.chest=box;best=d
+   }
+  }
+ }
  b.target=seen
  b.think=this.time+.36+b.seed*.04
  }
@@ -192,9 +220,15 @@ export class Game{
  return angle
  }
  botStep(b,dt){
+ // A chest already in reach requires no detour, even during combat.
+ if(b.shield<100){
+  const box=this.loot.find(l=>l.type==='chest'&&Math.abs(b.x-l.x)<=2.25&&distance(b,l)<=2.25)
+  if(box)this.pickup(b,box)
+ }
  if(!b.think||this.time>=b.think||(b.target&&!b.target.alive))this.scan(b)
  const enemy=b.target,d=enemy?distance(b,enemy):Infinity
- const goal=enemy||(b.memory?.until>this.time?b.memory:b.hunt)
+ if(b.chest&&!this.loot.includes(b.chest))b.chest=null
+ const goal=enemy||b.chest||(b.memory?.until>this.time?b.memory:b.hunt)
  if(!goal)return
  const toward=atan2(goal.x-b.x,goal.z-b.z)
  let angle=toward,v=enemy?4.5:4.1
@@ -208,7 +242,12 @@ export class Game{
  }
  const x=b.x,z=b.z
  this.walk(b,sin(b.heading)*v*dt,cos(b.heading)*v*dt)
- b.y=this.floor(b);b.angle=enemy?toward:b.heading
+ b.y=this.floor(b)
+ if(b.chest&&distance(b,b.chest)<=2.25&&b.shield<100){
+  this.pickup(b,b.chest)
+  b.chest=null;b.think=0;b.pathTime=0
+ }
+ b.angle=enemy?toward:b.heading
  const moved=hypot(b.x-x,b.z-z)
  b.walk+=moved*2.1;b.moving=moved>.001
  if(!b.moving)b.pathTime=0

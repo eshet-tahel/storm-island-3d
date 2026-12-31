@@ -4,12 +4,16 @@ const {sin,cos,PI,hypot}=Math;
 const rgb=(r,g,b)=>[r,g,b], mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const grass=[.055,.31,.32],sand=[.36,.41,.56],water=[.04,.76,.81],gold=[1,.76,.18],metal=[.08,.12,.25]
 const cyan=[.28,1,1],violet=[.84,.32,1],ink=[.12,.17,.34],pearl=[.53,.64,.83],amber=[1,.72,.42]
-function terrain(b,step,grass,water){
+function terrain(b,step,grass,water,theme){
  const pt=(x,z)=>[x,ground(x,z),z]
  for(let x=-117;x<117;x+=step)for(let z=-117;z<117;z+=step){
   let r=hypot(x+step/2,z+step/2)
   let col=mix(grass,[.22,.23,.46],.46+.29*sin(x*.17+z*.12)+.2*cos(z*.34))
-  col=mix(col,sand,clamp((r-89)/12,0,1))
+  if(theme===0)col=mix([.49,.72,.92],[.96,.99,1],.62+.24*sin(x*.13)*cos(z*.23))
+  else if(theme===5){
+   col=mix([.21,.57,.31],[.56,.78,.29],.45+.29*sin(x*.17+z*.12))
+   col=mix(col,[1,.85,.52],clamp((r-69+5*sin(x*.1))/14,0,1))
+  }else col=mix(col,sand,clamp((r-89)/12,0,1))
   b.quad(pt(x,z),pt(x,z+step),pt(x+step,z+step),pt(x+step,z),col)
  }
  b.plane(0,-2,0,420,420,water)
@@ -89,7 +93,7 @@ const climates=[
  [[.31,.7,.92],[.08,.59,.82],[.44,.98,.5],[.9,1,.28],[.09,.45,.26]],
  [[.22,.82,.94],[.03,.94,.85],[.09,.88,.69],cyan,[.03,.37,.46]],
  [[.96,.62,.39],[.02,.74,.56],[.48,.94,.21],[1,.49,.69],[.13,.36,.19]],
- [[1,.46,.43],[.06,.83,.86],[.16,.94,.93],[1,.68,.26],[.13,.29,.34]]
+ [[.58,.88,1],[.09,.89,.94],[.31,.83,.21],[1,.68,.26],[.13,.29,.34]]
 ]
 function roof(b,o,theme,lit){
  const {x,z}=o,y=ground(x,z)+o.h+2.8
@@ -122,11 +126,19 @@ function roof(b,o,theme,lit){
 }
 function scenery(b,world,low=false,theme=season().theme){
  const [,sea,leaf,rail,lawn]=climates[theme]
- terrain(b,low?6:3,lawn,low?sea:water)
+ terrain(b,low?6:3,lawn,low?sea:water,theme)
+ if(theme===5)for(let i=0;i<24;i++){
+  // Beach parasols beyond the playable shoreline.
+  const a=i*PI/12,x=110*sin(a),z=110*cos(a),y=Math.max(-1.8,ground(x,z))
+  b.tube([x,y,z],[x,y+4,z],.09,.09,pearl,5)
+  const edge=j=>[x+3*sin(j*PI/5),y+2.9,z+3*cos(j*PI/5)]
+  for(let j=0;j<10;j++)b.tri([x,y+4,z],edge(j),edge(j+1),j%2?pearl:i%2?gold:[1,.22,.17],1)
+ }
  const rnd=random(57)
  for(let o of world.obstacles){
   let {x,z,h}=o,y=ground(x,z)
-  if(o.type==='house'){house(b,o,low,rail);if(o.style!==1)roof(b,o,theme,rail);continue}
+  if(o.type==='house'){house(b,o,low,rail);if(theme===0)b.box(x,y+h+.32,z,o.w+.28,.3,o.d+.28,[.96,1,1])
+  if(o.style!==1||theme===5)roof(b,o,theme,rail);continue}
   b.disc(x,y+.045,z,1.5,1.24,[.07,.14,.23],9)
   if(o.type==='tree')palm(b,x,y,z,h,low,rnd()*6,leaf)
   else{
@@ -139,9 +151,9 @@ function scenery(b,world,low=false,theme=season().theme){
   for(let j=0;j<6;j++){
    let a=j*2.4,r=.42+rnd()*.58
    b.tri([x-.19*cos(a),y-.08,z+.19*sin(a)],[x+.19*cos(a),y-.08,z-.19*sin(a)],
-    [x+r*sin(a),y+.25+rnd()*.61,z+r*cos(a)],j%3?[.04,.5,.46]:n>.68?violet:[.21,.88,.76],1)
+    [x+r*sin(a),y+.25+rnd()*.61,z+r*cos(a)],theme===0?pearl:theme===5?(j%2?leaf:gold):j%3?[.04,.5,.46]:n>.68?violet:[.21,.88,.76],1)
   }
-  if(n>.89)shard(b,x,y,z,.95,.18,violet)
+  if(theme===0&&n>.62)shard(b,x,y,z,1.45,.18,cyan);else if(n>.89&&theme!==5)shard(b,x,y,z,.95,.18,violet)
  }
  // Offshore transit viaduct and beacon stations outside the playable radius.
  for(let i=0;i<40;i++){
@@ -716,27 +728,30 @@ void main(){
 }`;const f=`precision mediump float;
 uniform float opacity,clock,storm;
 uniform vec3 horizon,sea;
+uniform float biome;
 uniform mediump vec3 eye;
 varying vec3 c,p;
 varying float d;
 void main(){
  vec3 ray=normalize(p-eye);
- vec3 haze=vec3(.74,.37,.79);
+ bool summer=biome>4.5,winter=biome<.5;
+ vec3 haze=summer?vec3(1.,.94,.75):winter?vec3(.75,.91,1.):vec3(.74,.37,.79);
  vec3 col=c;
  if(c.r>.99&&c.g<.01&&c.b>.99){
   float t=ray.y;
   float sun=max(0.,dot(ray,normalize(vec3(-.48,.16,-1.))));
   col=mix(horizon,mix(haze,horizon,.36),smoothstep(-.07,.13,t));
-  col=mix(col,vec3(.115,.08,.39),smoothstep(.08,.62,t));
-  col+=vec3(.62,.34,.13)*(pow(sun,17.)+.8*smoothstep(.996,.997,sun));
+  col=mix(col,summer?vec3(.12,.66,1.):winter?vec3(.16,.41,.78):vec3(.115,.08,.39),smoothstep(.08,.62,t));
+  col+=(summer?vec3(.65,.48,.15):vec3(.62,.34,.13))*(pow(sun,17.)+.8*smoothstep(.996,.997,sun));
   float ribbon=t-.125-.021*sin(ray.x*28.+ray.z*12.+clock*.28)-.007*sin(ray.x*94.);
-  col+=vec3(.44,.16,.58)*exp(-abs(ribbon)*52.);
+  if(!summer)col+=vec3(.44,.16,.58)*exp(-abs(ribbon)*52.);
  }else{
   if(abs(p.y+2.)<.01&&c.g>.74&&c.r<.05){
    float waves=sin(p.x*.7+sin(p.z*1.7+clock))+sin(p.z*2.-clock);
    col=mix(vec3(.025,.28,.48),sea,.55+.21*waves);
    col+=vec3(.54,.38,.53)*smoothstep(1.7,2.,waves);
   }
+  if(summer)col=col*vec3(1.12,1.06,.95)+vec3(.075,.055,.018);
   float rim=abs(length(p.xz)-storm);
   col+=vec3(.41,.06,.72)*max(0.,1.-rim*.18);
   col=mix(col,haze,smoothstep(22.,186.,d)*.68);
@@ -749,6 +764,7 @@ void main(){
  this.period=period.id
  const gl=this.gl,b=new Batch(),[sky,sea]=climates[period.theme]
  gl.useProgram(this.program)
+ gl.uniform1f(gl.getUniformLocation(this.program,'biome'),period.theme)
  gl.uniform3fv(gl.getUniformLocation(this.program,'horizon'),sky)
  gl.uniform3fv(gl.getUniformLocation(this.program,'sea'),sea)
  scenery(b,makeWorld(),false,period.theme)
@@ -781,6 +797,7 @@ export class SoftwareRenderer{
  setSeason(period){
  if(period.id===this.period)return
  this.period=period.id
+ this.zenith=period.theme===5?[.14,.66,1]:period.theme===0?[.15,.4,.76]:null
  this.horizon=climates[period.theme][0]
  const b=new Batch()
  scenery(b,makeWorld(),true,period.theme)
@@ -792,8 +809,9 @@ export class SoftwareRenderer{
  this.frame=c.createImageData(w,h);this.pixels=new Uint32Array(this.frame.data.buffer);this.depth=new Float32Array(w*h)
  }
  let behind=null,pixels=this.pixels,depth=this.depth;depth.fill(0)
+ const [zr,zg,zb]=this.zenith||[57/255,36/255,120/255]
  const [red,green,blue]=this.horizon||[.13,.28,.42]
- for(let y=0;y<h;y++){let u=Math.min(1,y/h*1.85);pixels.fill(0xff000000|((120+(255*blue-120)*u)<<16)|((36+(255*green-36)*u)<<8)|(57+(255*red-57)*u),y*w,(y+1)*w)}
+ for(let y=0;y<h;y++){let u=Math.min(1,y/h*1.85);pixels.fill(0xff000000|((255*(zb+(blue-zb)*u))<<16)|((255*(zg+(green-zg)*u))<<8)|(255*(zr+(red-zr)*u)),y*w,(y+1)*w)}
  const project=(x,y,z)=>[mat[0]*x+mat[4]*y+mat[8]*z+mat[12],mat[1]*x+mat[5]*y+mat[9]*z+mat[13],mat[3]*x+mat[7]*y+mat[11]*z+mat[15]];
  // Scan rows between the long edge and each short edge. Reciprocal depth is affine in screen space.
  function blend(bg,fg){

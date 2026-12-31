@@ -90,14 +90,14 @@ assert.deepEqual(purse.owned,[0,1,2,3])
 
 const {season,outfit}=await import('./web/engine.mjs')
 for(let i=0;i<12;i++){
- const now=Date.UTC(2026,i,1),s=season(now)
+ const now=Date.UTC(2027,i,1),s=season(now)
  assert.notEqual(season(s.end).id,s.id)
  assert.equal(season(s.end-1).id,s.id)
  for(const id of s.ids){
   const fresh={...purse,coins:14500}
   assert.equal(outfit(id).price,14500)
   assert.equal(wardrobe({...fresh,coins:14499},{skin:id},now).selected,fresh.selected)
-  assert.equal(wardrobe(fresh,{skin:id},now-1),fresh)
+  assert.equal(wardrobe(fresh,{skin:id},s.start-1),fresh)
   const bought=wardrobe(fresh,{skin:id},s.end-1)
   assert.equal(bought.coins,0)
   assert.equal(wardrobe(fresh,{skin:id},s.end),fresh)
@@ -105,7 +105,7 @@ for(let i=0;i<12;i++){
   assert.equal(kept.selected,id);assert.equal(kept.coins,bought.coins)
  }
 }
-console.log('PASS UTC seasons, ownership, prices and reward replay')
+console.log('PASS Israel seasons, ownership, prices and reward replay')
 
 const layout=new Game(123).world
 const homes=layout.obstacles.filter(o=>o.type==='house')
@@ -136,4 +136,15 @@ for(const [core,{price,damage}] of cores.entries()){
  }
 }
 
-for(let m=0;m<18;m++){const a=season(Date.UTC(2026,11+m,1)),b=season(a.end);assert.equal(a.number,m+1);assert.equal(b.number,m+2);assert.notEqual(a.theme,b.theme);assert.equal(outfit(a.ids[0]).theme,a.theme)}
+for(let m=0;m<18;m++){const a=season(Date.UTC(2027,m,1)),b=season(a.end);assert.equal(a.number,m+1);assert.equal(b.number,m+2);assert.notEqual(a.theme,b.theme);assert.equal(outfit(a.ids[0]).theme,a.theme)}
+
+const launch=Date.parse('2026-12-31T22:00Z'),feb=Date.parse('2027-01-31T22:00Z')
+const preview=season(launch-1),jan=season(launch),offer={skin:jan.ids[0]},funded={...purse,coins:14500}
+assert.ok(preview.preview&&!jan.preview)
+assert.equal(preview.id,202701);assert.equal(preview.end,feb);assert.equal(jan.start,launch)
+assert.equal(season(feb-1).number,1);assert.equal(season(feb).number,2)
+assert.equal(wardrobe(funded,offer,launch-1),funded)
+assert.equal(wardrobe(funded,offer,launch).coins,0)
+assert.equal(wardrobe(funded,offer,feb),funded)
+assert.equal(season(Date.parse('2027-03-31T21:00Z')).number,4)
+assert.equal(season(Date.parse('2027-03-31T20:59:59Z')).number,3)

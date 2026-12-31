@@ -8,4 +8,4 @@ The fitting room and local player use two indexed meshes (36,530 / 6,712 triangl
 
 Blender poses were checked separately. The web asset stores positions, baked vertex color and triangle indices in gzip form. The browser poses the limbs procedurally. No runtime GLB loader, PBR texture maps or imported animation clips are required.
 
-The five permanent paid suits now use the same indexed base and original geometry for their accessories. The high detail fitting room samples a masked face region of the CC0 young_lightskinned_male_diffuse map and a grayscale fabric map from male_casualsuit01. The low-detail gameplay mesh retains baked vertex shading. The home screen counts UTC calendar months from December 2026.
+The five permanent paid suits now use the same indexed base and original geometry for their accessories. The high detail fitting room samples a masked face region of the CC0 young_lightskinned_male_diffuse map and a grayscale fabric map from male_casualsuit01. The low-detail gameplay mesh retains baked vertex shading. The home screen counts Israel calendar months from January 2027, with a read-only preview of season 1 beforehand.

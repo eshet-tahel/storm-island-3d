@@ -6,8 +6,8 @@ try{best=Number(localStorage.getItem('stormBest')||0);wins=Number(localStorage.g
 try{renderer=new Renderer($('world'))}catch(e){try{let old=$('world'),newCanvas=old.cloneNode();old.replaceWith(newCanvas);renderer=new SoftwareRenderer(newCanvas)}catch(err){$('error').hidden=false;$('error').textContent='לא ניתן להפעיל את המשחק בדפדפן הזה.';throw err}}
 function sound(freq=330,dur=.08){if(muted)return;try{ctx ||= new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(40,freq*.55),ctx.currentTime+dur);g.gain.setValueAtTime(.05,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur)}catch{}}
 let roundId
-function start(){if(net){home();openRooms();return}roundId=crypto.randomUUID();choose(null);game=new Game(Date.now()>>>0,selected,mode);game.player.core=coreIndex(wallet.core);started=true;finish=false;last=performance.now();$('lobby').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('shade').classList.add('playing');$('dropGuide').hidden=false;clearInput();updateHUD();sound(650,.13)}
-function home(){disconnect();started=false;game.paused=true;$('lobby').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;$('shade').classList.remove('playing');clearInput()}
+function start(){tickSeason();renderer.setSeason(current);if(net){home();openRooms();return}roundId=crypto.randomUUID();choose(null);game=new Game(Date.now()>>>0,selected,mode);game.player.core=coreIndex(wallet.core);started=true;finish=false;last=performance.now();$('lobby').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('shade').classList.add('playing');$('dropGuide').hidden=false;clearInput();updateHUD();sound(650,.13)}
+function home(){disconnect();started=false;tickSeason();renderer.setSeason(current);game.paused=true;$('lobby').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;$('shade').classList.remove('playing');clearInput()}
 function pause(){if(!started||finish)return;game.paused=!game.paused;clearInput();$('overlay').hidden=!game.paused;$('resume').hidden=false;$('resultTitle').textContent='המשחק בהשהיה';$('resultBadge').textContent='Ⅱ';$('resultText').textContent=net?'הקרב המקוון ממשיך גם כשהתפריט פתוח':'הסערה נעצרה. אפשר לחזור מתי שרוצים.'}
 function complete(){if(finish)return;finish=true;clearInput();let won=game.state==='win';best=Math.max(best,game.tags);if(won)wins++;try{localStorage.setItem('stormBest',best);localStorage.setItem('stormWins',wins)}catch{}$('best').textContent='🏆 ניצחונות: '+wins+' · שיא הדחות: '+best;$('overlay').hidden=false;$('resume').hidden=true;$('resultBadge').textContent=won?'🏆':'◆';$('resultTitle').textContent=won?'ניצחון רויאל!':'המשחק הסתיים';$('resultText').textContent=won?'נשארת אחרון באי! הדחות: '+game.tags:'סיימת במקום '+game.alive+' מתוך 20. הדחות: '+game.tags+'. נסה שוב!';if(net){if(net.draw)$('resultTitle').textContent='תיקו';$('resultText').textContent=net.draw?'תיקו':won?'ניצחת בדו־קרב!':'היריב ניצח בדו־קרב';$('again').textContent='חדר חדש';$('netStatus').hidden=true}
  sound(won?780:130,.28)}
@@ -38,6 +38,10 @@ function refresh(){
  const owned=inventory.includes(view),cost=item(view).price
  $('equip').disabled=view===active||(!owned&&wallet.coins<cost)
  $('equip').textContent=view===active?'בשימוש':owned?(energy?'בחירת רובה':'לבישה'):wallet.coins<cost?'חסרים '+money(cost-wallet.coins):'קנייה והפעלה · '+money(cost)
+ if(tab==='seasonal'&&current.preview&&!owned){
+  $('equip').disabled=true
+  $('equip').textContent='הרכישה נפתחת ב־1.1.2027'
+ }
  Array.from($('rack').children).forEach(btn=>{
   const i=Number(btn.dataset.item)
   btn.setAttribute('aria-pressed',String(i===view))
@@ -59,12 +63,12 @@ wallet=readWallet()
 let tab='regular',current
 function catalog(next,initial){
  portrait=false;$('zoomFace').hidden=next==='energy';$('zoomFace').textContent='תקריב פנים'
- tab=next;current=season();renderer.setSeason(current)
- $('themeName').textContent='עונה '+current.number+' – '+current.name
+ tab=next;current=season();if(!started)renderer.setSeason(current)
+ $('themeName').textContent=(current.preview?'תצוגה מקדימה · ':'')+'עונה '+current.number+' – '+current.name
  const ids=tab==='energy'?cores.map((_,i)=>i):tab==='regular'?skins.map((_,i)=>i):tab==='seasonal'?current.ids:wallet.owned.filter(i=>outfit(i))
  view=ids.includes(initial)?initial:ids[0]
- const date=t=>new Date(t).toISOString().slice(0,10)
- $('dates').textContent=tab==='seasonal'?current.name+' · '+date(current.start)+' – '+date(current.end-1)+' UTC':''
+ const date=t=>new Date(t).toLocaleDateString('he-IL',{timeZone:'Asia/Jerusalem'})
+ $('dates').textContent=tab==='seasonal'?current.name+' · '+date(current.start)+' – '+date(current.end-1)+' · שעון ישראל':''
  for(const name of ['regular','seasonal','energy','collection'])$(name).setAttribute('aria-pressed',String(name===tab))
  $('rack').replaceChildren()
  for(const i of ids){
@@ -79,13 +83,12 @@ for(const name of ['regular','seasonal','energy','collection'])$(name).onclick=(
 catalog('regular')
 function tickSeason(){
  const now=Date.now()
- if(current.id!==season(now).id)catalog(tab,view)
- const minutes=Math.ceil((current.end-now)/60000)
- const days=Math.floor(minutes/1440),hours=Math.floor(minutes/60)%24
- const hr=hours===1?'שעה אחת':hours+' שעות'
- const min=minutes%60===1?'דקה אחת':minutes%60+' דקות'
- const label=days?(days===1?'יום אחד':days+' ימים')+' · '+hr:hours?hr+' · '+min:min
- const text='לעונה הבאה\n'+label
+ const next=season(now)
+ if(current.id!==next.id||current.preview!==next.preview)catalog(tab,view)
+ const seconds=Math.max(0,Math.ceil((current.end-now)/1000))
+ const days=Math.floor(seconds/86400)
+ const clock=[3600,60,1].map(unit=>String(Math.floor(seconds/unit)%(unit===3600?24:60)).padStart(2,'0')).join(':')
+ const text='לעונה '+(current.number+1)+'\n'+(days===1?'יום אחד':days+' ימים')+' · ⁦'+clock+'⁩'
  if($('until').textContent!==text)$('until').textContent=text
 }
 tickSeason()
@@ -267,6 +270,7 @@ class Duel{
  this.wait=false;roomDialog.close();$('again').textContent='חדר חדש'
  game=new Game(1,p.skin);game.network=this;game.player={...p};game.bots=[{...other}]
  game.state='play';game.yaw=p.angle;game.say('דו־קרב · האחרון שנשאר מנצח',2)
+ tickSeason();renderer.setSeason(current)
  started=true;finish=false;clearInput();choose(null);last=performance.now()
  $('lobby').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('shade').classList.add('playing')
  $('netStatus').hidden=false
