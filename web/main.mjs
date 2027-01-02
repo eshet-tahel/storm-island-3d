@@ -34,7 +34,7 @@ function refresh(){
  const inventory=energy?(wallet.cores||[0]):wallet.owned
  const active=energy?coreIndex(wallet.core):selected
  $('outfit').textContent=energy?item(view).name+' · '+item(view).damage+' נזק':item(view).name
- $('shopNote').textContent=energy?'הרובה שבחרת יישאר איתך לכל הסיבוב, גם בחדר עם חבר.':'100 מטבעות לכל הדחה שלך · ללא תשלום אמיתי'
+ $('shopNote').textContent=energy?(item(view).note||'הבחירה נשמרת לכל הסיבוב, גם בחדר עם חבר.'):'100 מטבעות לכל הדחה שלך · ללא תשלום אמיתי'
  const owned=inventory.includes(view),cost=item(view).price
  $('equip').disabled=view===active||(!owned&&wallet.coins<cost)
  $('equip').textContent=view===active?'בשימוש':owned?(energy?'בחירת רובה':'לבישה'):wallet.coins<cost?'חסרים '+money(cost-wallet.coins):'קנייה והפעלה · '+money(cost)
@@ -290,7 +290,7 @@ class Duel{
  this.seen=e.id
  if(d.time-e.time>.8)continue
  if(e.by!==this.id)game.effects.push({...e,t:.18})
- else if(e.result!=null){game.hitUntil=game.time+.65;game.hitResult=e.result}
+ else if(e.result!=null){if(e.kind==='orb')game.effects.push({...e,t:.08});game.hitUntil=game.time+.65;game.hitResult=e.result}
  }
  if(d.winner!=null){
  save(null);this.draw=d.winner===-1;game.state=d.winner===this.id?'win':'lose'
@@ -308,10 +308,10 @@ class Duel{
  const p=game.player
  this.cool-=dt
  if(input.fire&&this.cool<=0&&!p.reload&&performance.now()-this.lastOK<900&&this.send({kind:'fire'})){
- this.cool=gear[p.slot].rate
+ this.cool=coreFor(p).rate??gear[p.slot].rate
  if(p.mag){
  const a=game.yaw
- game.effects.push({from:{x:p.x,y:p.y+1.5,z:p.z},to:{x:p.x+Math.sin(a)*25,y:p.y+2.4+game.pitch*25,z:p.z+Math.cos(a)*25},t:.12,color:coreFor(p).color})
+ game.effects.push({from:{x:p.x,y:p.y+1.5,z:p.z},to:{x:p.x+Math.sin(a)*25,y:p.y+2.4+game.pitch*25,z:p.z+Math.cos(a)*25},t:.12,color:coreFor(p).color,kind:coreFor(p).kind})
  }
  }
  }

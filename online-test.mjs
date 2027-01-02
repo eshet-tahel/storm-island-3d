@@ -112,7 +112,7 @@ assert.equal((await call({...request,token:'ef'.repeat(24)})).wait,true)
 globalThis.fetch=original
 console.log('PASS lost create response, same room recovery, link join, HTTP errors and 4.1s delayed creation')
 
-for(const [left,right,expected] of [[3,2,22],[1,3,15],[3,3,22],[999,3,12]]){
+for(const [left,right,expected] of [[3,2,22],[1,3,15],[3,3,22],[999,3,12],[4,5,28],[5,4,36]]){
  round++
  code=(await rpc(0,'create',0,[],{core:left})).code
  await rpc(1,'join',0,[],{core:right})
