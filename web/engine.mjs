@@ -24,9 +24,11 @@ export function makeWorld(){let rnd=random(299),obstacles=[],loot=[],decoration=
 }
 export const cores=[
  {name:'רובה בסיסי',price:0,damage:12,color:[.28,.88,1]},
- {name:'רובה מתקדם',price:600,damage:15,color:[.18,1,.59]},
- {name:'רובה מקצועי',price:1500,damage:18,color:[1,.42,.95]},
- {name:'רובה עילית',price:3000,damage:22,color:[1,.74,.16]}
+ {name:'רובה מתקדם',price:2400,damage:15,color:[.18,1,.59]},
+ {name:'רובה מקצועי',price:4500,damage:18,color:[1,.42,.95]},
+ {name:'רובה עילית',price:6500,damage:22,color:[1,.74,.16]},
+ {name:'רובה אור למרחק',price:8200,damage:28,color:[.27,1,.84],range:81,rate:.32,kind:'ray',note:'קרן טורקיז לטווח ארוך במיוחד'},
+ {name:'משגר כדורי אנרגיה',price:10000,damage:36,color:[1,.36,.86],range:47,rate:.39,kind:'orb',note:'פגיעה ישירה משחררת גל אור שפוגע גם ביריבים סמוכים'}
 ]
 export const coreIndex=n=>Number.isInteger(n)&&n>=0&&n<cores.length?n:0
 export const coreFor=p=>cores[coreIndex(p.core)]
@@ -206,9 +208,17 @@ export class Game{
  }
  hurt(p,damage,by){if(!p.alive)return;p.lastDamage=this.time;p.healing=false;let absorb=Math.min(p.shield,damage);p.shield-=absorb;p.hp=Math.max(0,p.hp-(damage-absorb));p.flash=.24;if(p.hp===0){p.alive=false;if(p===this.player){this.state='lose';this.say('המשחק הסתיים',5)}else{if(by===this.player){this.tags++;this.event('✓ יריב יצא מהמשחק!');this.loot.push({x:p.x,z:p.z,type:'chest'});}else this.event(by?.id?'בוט '+by.id+' הדיח את בוט '+p.id:'בוט '+p.id+' יצא בסערה');if(this.bots.every(b=>!b.alive)&&this.player.alive){this.state='win';this.say('ניצחון רויאל!',10)}}}}
  reload(){if(this.player.reload<=0&&this.player.ammo>0&&this.player.mag<gear[this.player.slot].max){this.player.reload=1.15;this.say('טוען אנרגיה...',1.25)}}
- shot(){let p=this.player;if(this.state!=='play'||p.cool>0||p.reload>0)return;if(p.mag<1){this.reload();return}let g=gear[p.slot];p.mag--;p.cool=g.rate;let {eye}=this.camera(),a=this.yaw,fx=sin(a),fz=cos(a),candidates=this.bots.filter(b=>b.alive).map(b=>{let d=distance(b,p),side=Math.abs((b.x-p.x)*fz-(b.z-p.z)*fx),front=(b.x-p.x)*fx+(b.z-p.z)*fz;side=Math.abs((b.x-eye[0])*fz-(b.z-eye[2])*fx)
+ shot(){let p=this.player;if(this.state!=='play'||p.cool>0||p.reload>0)return;if(p.mag<1){this.reload();return}const tool=coreFor(p),g=tool.kind?tool:gear[p.slot];p.mag--;p.cool=g.rate;let {eye}=this.camera(),a=this.yaw,fx=sin(a),fz=cos(a),candidates=this.bots.filter(b=>b.alive).map(b=>{let d=distance(b,p),side=Math.abs((b.x-p.x)*fz-(b.z-p.z)*fx),front=(b.x-p.x)*fx+(b.z-p.z)*fz;side=Math.abs((b.x-eye[0])*fz-(b.z-eye[2])*fx)
  let dy=Math.abs(b.y+1.25-eye[1]-this.pitch*(front+this.boom))
- return{b,d,side:hypot(side,Math.max(0,dy-.95)),front}}).filter(q=>q.front>0&&q.d<g.range&&q.side<Math.max(1.7,q.d*.069)&&this.clear(p,q.b)).sort((a,b)=>a.side+a.d*.025-b.side-b.d*.025);let hit=candidates[0]?.b;let end=hit?{x:hit.x,y:hit.y+1.3,z:hit.z}:{x:eye[0]+fx*(g.range+this.boom),y:eye[1]+this.pitch*(g.range+this.boom),z:eye[2]+fz*(g.range+this.boom)};this.effects.push({from:{x:p.x+fx*.9,y:p.y+1.6,z:p.z+fz*.9},to:end,t:.18,color:coreFor(p).color});if(hit){this.hurt(hit,coreFor(p).damage,p);this.hitUntil=this.time+.65;this.hitResult=hit.alive?"hit":"out"}}
+ return{b,d,side:hypot(side,Math.max(0,dy-.95)),front}}).filter(q=>q.front>0&&q.d<g.range&&q.side<Math.max(1.7,q.d*.069)&&this.clear(p,q.b)).sort((a,b)=>a.side+a.d*.025-b.side-b.d*.025);let hit=candidates[0]?.b;let end=hit?{x:hit.x,y:hit.y+1.3,z:hit.z}:{x:eye[0]+fx*(g.range+this.boom),y:eye[1]+this.pitch*(g.range+this.boom),z:eye[2]+fz*(g.range+this.boom)};this.effects.push({from:{x:p.x+fx*.9,y:p.y+1.6,z:p.z+fz*.9},to:end,t:.18,color:tool.color,kind:tool.kind,impact:!!hit})
+ if(hit){
+  this.hurt(hit,tool.damage,p)
+  if(tool.kind==='orb')for(const other of this.bots){
+   if(other!==hit&&other.alive&&distance(hit,other)<4.5&&Math.abs(hit.y-other.y)<3&&this.clear(hit,other)&&this.clear(p,other))this.hurt(other,12,p)
+  }
+  this.hitUntil=this.time+.65;this.hitResult=hit.alive?'hit':'out'
+ }
+ }
  blueprint(type){
  const p=this.player,angle=Math.round(this.yaw/(PI/2))*PI/2,x=p.x+sin(this.yaw)*3.8,z=p.z+cos(this.yaw)*3.8
  const horizontal=Math.abs(sin(angle))>.5
@@ -300,7 +310,7 @@ export class Game{
  const goal=enemy||b.chest||(b.memory?.until>this.time?b.memory:b.hunt)
  if(!goal)return
  const toward=atan2(goal.x-b.x,goal.z-b.z)
- let angle=toward,v=enemy?4.5:4.1
+ let angle=toward,v=enemy?(this.mode==='easy'?4.5:4.95):4.1
  if(hypot(b.x,b.z)>this.storm-Math.min(5,this.storm*.23)){
  angle=atan2(-b.x,-b.z)+sin(b.seed)*.35;v=6
  }else if(d<8){angle+=PI*.77;v=2.8}
@@ -321,9 +331,9 @@ export class Game{
  b.walk+=moved*2.1;b.moving=moved>.001
  if(!b.moving)b.pathTime=0
  if(b.cool>0||d>=29||this.time<this.lastDrop+3||!this.clear(b,enemy))return
- b.cool=1.45+this.rnd()*1.65
+ b.cool=this.mode==='easy'?1.45+this.rnd()*1.65:1.26+this.rnd()*1.43
  const human=enemy===this.player
- const chance=human?(this.mode==='easy'?.22:.43):.46
+ const chance=this.mode==='easy'?(human?.22:.46):.51
  const hit=this.rnd()<chance
  this.effects.push({from:{x:b.x,y:b.y+1.4,z:b.z},to:{x:enemy.x+(hit?0:3),y:enemy.y+1.2,z:enemy.z+(hit?0:3)},t:.18,color:[1,.48,.22]})
  if(hit)this.hurt(enemy,coreFor(b).damage,b)

@@ -167,3 +167,26 @@ assert.equal(wardrobe(boughtJan,{skin:2027011},feb),boughtJan)
 const worn=wardrobe({...boughtJan,selected:0},{skin:2027010},feb)
 assert.equal(worn.coins,14500);assert.deepEqual(outfit(worn.selected),januarySnapshot)
 console.log('PASS archived cosmetics, duplicate rejection and expired purchase with sufficient funds')
+
+assert.deepEqual(cores.map(c=>c.price),[0,2400,4500,6500,8200,10000])
+const veteran={coins:50,cores:[0,1,2,3],core:0,owned:[0],receipts:[]}
+for(const core of veteran.cores){
+ const next=wardrobe(veteran,{core})
+ assert.equal(next.coins,50);assert.equal(next.core,core)
+}
+function challenge(core,range){
+ const g=new Game(19);g.drop();g.world.obstacles=[];g.bots=g.bots.slice(0,3)
+ Object.assign(g.player,{core,x:0,z:0,y:8});g.yaw=g.pitch=0
+ g.bots.forEach((b,i)=>Object.assign(b,{x:i*3,z:range,y:8,shield:0}))
+ return g
+}
+const far=challenge(4,66),regular=challenge(3,66)
+far.shot();regular.shot()
+assert.equal(far.bots[0].hp,72);assert.equal(regular.bots[0].hp,100)
+const wave=challenge(5,15)
+wave.shot();wave.shot()
+assert.deepEqual(wave.bots.map(b=>b.hp),[64,88,100])
+const blocked=challenge(5,15)
+blocked.clear=(a,b)=>b!==blocked.bots[1];blocked.shot()
+assert.deepEqual(blocked.bots.map(b=>b.hp),[64,100,100])
+console.log('PASS veteran ownership, new prices, long ray, energy wave, cooldown and cover')

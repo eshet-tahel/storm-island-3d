@@ -683,6 +683,21 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
  // sci-fi energy emitter, not a real-world weapon
  if(!p.catalog||p.showCore){
   const glow=coreFor(p).color,tier=p.core||0
+  if(tier===5){
+   oval(.22,1.41,.72,.27,.24,.29,midnight)
+   oval(.22,1.41,1.04,.238,.21,.21,glow)
+   for(let i=0;i<6;i++){
+    const a=i*PI/3
+    link([.22,1.41,.5],[.22+.35*cos(a),1.41+.28*sin(a),1.03],.093,.028,i%2?pearl:glow)
+   }
+  }else if(tier===4){
+   link([.22,1.41,.39],[.22,1.41,1.49],.094,.038,glow)
+   for(const s of [-1,1]){
+    link([.22,1.41,.46],[.22+s*.22,1.41,.93],.14,.07,pearl)
+    link([.22+s*.22,1.41,.93],[.22+s*.082,1.41,1.58],.078,.009,glow)
+   }
+   oval(.22,1.41,1.24,.079,.079,.12,pearl)
+  }else{
   link([.22,1.41,.36],[.22,1.41,.88],.137,.182,metal)
   oval(.22,1.41,.94,.136,.116,.188,glow)
   for(let j=0;j<=tier;j++)link([.22,1.41,.52+j*.102],[.22,1.41,.55+j*.102],.195,.175,glow)
@@ -692,8 +707,21 @@ function actor(b,p,t,me,near=false){let x=p.x,z=p.z,y=p.y,a=p.angle,ca=cos(a),sa
    line([.22+s*.215,1.41,.79],tip,.023,glow)
    if(tier>=2)line([.22,1.29,.61],[.22+s*.18,1.24,.99],.048,trim)
   }
+  }
  }
  if(!me){let r=pt(0,2.59,0);b.tube([r[0],r[1]-.14,r[2]],[r[0],r[1]+.14,r[2]],.15,0,[1,.29,.29],6)}
+}
+function drawEnergy(b,e){
+ const {from:a,to:z,color}=e
+ if(e.kind==='orb'){
+  const t=clamp(1-e.t/.18,0,1),at=mix([a.x,a.y,a.z],[z.x,z.y,z.z],Math.min(1,t*1.8))
+  b.ellipsoid(...at,.41,.41,.41,color,0,8,4)
+  b.ring(...at,.57,.08,pearl,12)
+  if(e.impact&&t>.5)b.ring(z.x,z.y-.75,z.z,(t-.5)*9,.13,color,18)
+ }else{
+  b.tube([a.x,a.y,a.z],[z.x,z.y,z.z],e.kind==='ray'?.094:.055,.025,color,5)
+  b.ellipsoid(z.x,z.y,z.z,.14,.14,.14,color,0,5,3)
+ }
 }
 function drawLoot(b,l,t){let y=ground(l.x,l.z)+.5+sin(t*2+l.x)*.13,a=t*.8,co=l.type==='shield'?[.22,.80,1]:l.type==='health'?[.2,.97,.53]:l.type==='wood'?[.82,.57,.26]:l.type==='chest'?gold:gear[l.type]?(l.type==='burst'?[.72,.35,1]:[.20,.83,1]):[.83,.92,1];if(l.type==='chest'||gear[l.type])b.tube([l.x,y,l.z],[l.x,y+3.4,l.z],.09,.015,co,5)
  if(l.type==='health'){b.box(l.x,y,l.z,.24,1,.24,co,a);b.box(l.x,y,l.z,1,.24,.24,co,a);return}
@@ -775,7 +803,7 @@ void main(){
  if(menu){let t=performance.now()*.00007;eye=[sin(t)*55,33,cos(t)*55];target=[0,2,-14]}else if(g.state==='drop'){eye=[p.x-fx*12,p.y+8,p.z-fz*12];target=[p.x+fx*11,p.y-12,p.z+fz*11]}else{({eye,target}=g.camera())}
  let mat=multiply(perspective((W/H<1?77:62)*PI/180,W/H,.09,350),lookAt(eye,target));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);gl.uniformMatrix4fv(this.matrix,false,mat);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.clock,g.time%600);gl.uniform1f(this.storm,g.storm);this.bind(this.static);gl.drawArrays(gl.TRIANGLES,0,this.n);
  const inFront=o=>(o.x-eye[0])*fx+(o.z-eye[2])*fz>-3
- const b=new Batch();if(!menu){if(p.alive&&(g.state==="drop"||g.boom>1.3))actor(b,p,g.time,true);for(let bot of g.bots)if(bot.alive&&inFront(bot)&&hypot(bot.x-p.x,bot.z-p.z)<100)actor(b,bot,g.time,false,hypot(bot.x-p.x,bot.z-p.z)<12);if(g.state==='drop'){let y=p.y+3.5;for(let i=0;i<10;i++){let a=i/10*2*PI,c=(i+1)/10*2*PI;b.tri([p.x,y+1.1,p.z],[p.x+2.8*cos(a),y,p.z+2.8*sin(a)],[p.x+2.8*cos(c),y,p.z+2.8*sin(c)],i%2?[.20,.81,.96]:[.92,.97,1],1);if(i%2===0)b.tube([p.x+2.8*cos(a),y,p.z+2.8*sin(a)],[p.x,p.y+1.7,p.z],.035,.035,[.94,.96,.99],4)}}for(let l of g.loot)if(inFront(l)&&hypot(l.x-p.x,l.z-p.z)<100)drawLoot(b,l,g.time);for(let s of g.structures)buildMesh(b,s);for(let e of g.effects){b.tube([e.from.x,e.from.y,e.from.z],[e.to.x,e.to.y,e.to.z],.055,.025,e.color,5);b.ellipsoid(e.to.x,e.to.y,e.to.z,.14,.14,.14,e.color,0,5,3)}}
+ const b=new Batch();if(!menu){if(p.alive&&(g.state==="drop"||g.boom>1.3))actor(b,p,g.time,true);for(let bot of g.bots)if(bot.alive&&inFront(bot)&&hypot(bot.x-p.x,bot.z-p.z)<100)actor(b,bot,g.time,false,hypot(bot.x-p.x,bot.z-p.z)<12);if(g.state==='drop'){let y=p.y+3.5;for(let i=0;i<10;i++){let a=i/10*2*PI,c=(i+1)/10*2*PI;b.tri([p.x,y+1.1,p.z],[p.x+2.8*cos(a),y,p.z+2.8*sin(a)],[p.x+2.8*cos(c),y,p.z+2.8*sin(c)],i%2?[.20,.81,.96]:[.92,.97,1],1);if(i%2===0)b.tube([p.x+2.8*cos(a),y,p.z+2.8*sin(a)],[p.x,p.y+1.7,p.z],.035,.035,[.94,.96,.99],4)}}for(let l of g.loot)if(inFront(l)&&hypot(l.x-p.x,l.z-p.z)<100)drawLoot(b,l,g.time);for(let s of g.structures)buildMesh(b,s);for(let e of g.effects)drawEnergy(b,e);}
  let r=g.storm;for(let i=0;i<100;i++){let a=i/100*PI*2,c=(i+1)/100*PI*2,x=sin(a)*r,z=cos(a)*r,X=sin(c)*r,Z=cos(c)*r,y=ground(x,z)+.15,Y=ground(X,Z)+.15;b.quad([x,y,z],[X,Y,Z],[X,Y+.29,Z],[x,y+.29,z],[.64,.30,1],1);b.quad([x,y+5,z],[X,Y+5,Z],[X,Y+5.16,Z],[x,y+5.16,z],[.88,.52,1],1);if(i%3===0)b.tube([x,y,z],[x,y+7,z],.09,.09,[.69,.39,.98],5)}
  for(let i=0;i<144;i++){
  const arc=j=>{let a=j*PI/72,x=r*sin(a),z=r*cos(a);return [x,ground(x,z)+8+.6*sin(j*3+g.time*2)+1.3*sin(a*12),z]}
@@ -874,7 +902,7 @@ export class SoftwareRenderer{
  actor(model,p,g.time,true)
  collect(model.a);c.putImageData(this.frame,0,0);return
  }
- collect(this.static);let b=new Batch();if(!menu){if(p.alive&&(g.state==="drop"||g.boom>1.3))actor(b,p,g.time,true);for(let bot of g.bots)if(bot.alive&&hypot(bot.x-p.x,bot.z-p.z)<45)actor(b,bot,g.time,false,hypot(bot.x-p.x,bot.z-p.z)<12);for(let l of g.loot)if(hypot(l.x-p.x,l.z-p.z)<55)drawLoot(b,l,g.time);for(let s of g.structures)buildMesh(b,s);for(let e of g.effects)b.tube([e.from.x,e.from.y,e.from.z],[e.to.x,e.to.y,e.to.z],.055,.025,e.color,4);if(g.state==='drop'){let y=p.y+3.5;for(let i=0;i<10;i++){let a=i/10*2*PI,d=(i+1)/10*2*PI;b.tri([p.x,y+1.1,p.z],[p.x+2.8*cos(a),y,p.z+2.8*sin(a)],[p.x+2.8*cos(d),y,p.z+2.8*sin(d)],i%2?[.20,.81,.96]:[.92,.97,1],1);}}}
+ collect(this.static);let b=new Batch();if(!menu){if(p.alive&&(g.state==="drop"||g.boom>1.3))actor(b,p,g.time,true);for(let bot of g.bots)if(bot.alive&&hypot(bot.x-p.x,bot.z-p.z)<45)actor(b,bot,g.time,false,hypot(bot.x-p.x,bot.z-p.z)<12);for(let l of g.loot)if(hypot(l.x-p.x,l.z-p.z)<55)drawLoot(b,l,g.time);for(let s of g.structures)buildMesh(b,s);for(let e of g.effects)drawEnergy(b,e);if(g.state==='drop'){let y=p.y+3.5;for(let i=0;i<10;i++){let a=i/10*2*PI,d=(i+1)/10*2*PI;b.tri([p.x,y+1.1,p.z],[p.x+2.8*cos(a),y,p.z+2.8*sin(a)],[p.x+2.8*cos(d),y,p.z+2.8*sin(d)],i%2?[.20,.81,.96]:[.92,.97,1],1);}}}
  let r=g.storm;for(let i=0;i<72;i++){let a=i/72*PI*2,d=(i+1)/72*PI*2,x=sin(a)*r,z=cos(a)*r,X=sin(d)*r,Z=cos(d)*r,y=ground(x,z)+.15,Y=ground(X,Z)+.15;b.quad([x,y,z],[X,Y,Z],[X,Y+.32,Z],[x,y+.32,z],[.72,.32,1],1);b.quad([x,y+5,z],[X,Y+5,Z],[X,Y+5.16,Z],[x,y+5.16,z],[.88,.52,1],1);if(i%3===0)b.tube([x,y,z],[x,y+7,z],.10,.10,[.69,.39,.98],4)}collect(b.a)
  const ghost=!menu&&hologram(g)
  if(ghost){
